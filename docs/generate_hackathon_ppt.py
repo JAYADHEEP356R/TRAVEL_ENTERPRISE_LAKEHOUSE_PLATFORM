@@ -36,10 +36,13 @@ USER_UPLOADS = Path(
     r"C:\Users\JayadheepR\.gemini\antigravity\brain\efe51ea7-c744-4ee5-9a51-5b7a93a45e5a\.user_uploaded"
 )
 SKILL_ASSETS = Path(r"C:\Users\JayadheepR\.gemini\config\skills\sow-ppt-creator\assets")
-OUT_PATH = Path(__file__).resolve().parent / "DE057-Travel-Guard-AI-Day-Hackathon.pptx"
+OUT_PATH = Path(__file__).resolve().parent / "DE057-Travel-Guard-AI-Day-Hackathon-v2.pptx"
 
 SCREENSHOTS = {
     "master_dag": USER_UPLOADS / "media_1797671205868_4f120908.jpg",
+    "bronze_sdp": USER_UPLOADS / "media_1797671542883_85f31a01.jpg",
+    "silver_sdp": USER_UPLOADS / "media_1797671584232_3cdf7bca.jpg",
+    "gold_sdp": USER_UPLOADS / "media_1797671609687_2c364108.jpg",
     "dash2_top": USER_UPLOADS / "media_1797671227562_87461f59.jpg",
     "dash2_bottom": USER_UPLOADS / "media_1797671242845_d0afad3e.jpg",
     "dash1_exec": USER_UPLOADS / "media_1797671267093_aa5e7c57.png",
@@ -397,10 +400,45 @@ def build_deck() -> Path:
     ], font_size=11)
 
     # =========================================================================
-    # SLIDE 5: MLFLOW 3 MODELS & AI TRIAGE
+    # SLIDE 5: THREE SEPARATE LAKEFLOW SDP PIPELINES (Bronze, Silver, Gold)
+    # =========================================================================
+    s4b = prs.slides.add_slide(blank)
+    _add_two_tone_title(s4b, "Data Engineering (55%) · Isolated Medallion SDP Graphs", "Three Separate Lakeflow", "Bronze, Silver & Gold SDPs", 5, logo_bytes)
+
+    sdp_cards = [
+        (
+            "1. Bronze SDP (Auto Loader + Rescue)",
+            SCREENSHOTS["bronze_sdp"],
+            "cloudFiles JSONL/CSV + pipeline_config MV + dim_partners_raw + SHA-256 hash",
+        ),
+        (
+            "2. Silver SDP (DQ Gate + Quarantine Split)",
+            SCREENSHOTS["silver_sdp"],
+            "Expectations split -> Auto CDC dedup + zero-loss ops.quarantine_records & batch_dq_metrics",
+        ),
+        (
+            "3. Gold SDP (Curated Trust & Traceability)",
+            SCREENSHOTS["gold_sdp"],
+            "6.5K booking_traceability lineage + 136 partner_reconciliation + 34 data_trust_status",
+        ),
+    ]
+    for idx, (stitle, simg, sdesc) in enumerate(sdp_cards):
+        cx = 0.55 + idx * 4.12
+        _fit_image(s4b, simg, cx, 1.15, 3.96, 4.35, frame_bg=NAVY, frame_border=BORDER)
+        _add_rect(s4b, cx, 5.62, 3.96, 1.28, WHITE, BORDER)
+        tb = s4b.shapes.add_textbox(Inches(cx + 0.16), Inches(5.72), Inches(3.64), Inches(1.1))
+        tf = tb.text_frame; tf.word_wrap = True
+        p1 = tf.paragraphs[0].add_run()
+        p1.text = stitle; p1.font.name = FONT_MAIN; p1.font.size = Pt(11.5); p1.font.bold = True; p1.font.color.rgb = INK
+        p2 = tf.add_paragraph(); p2.space_before = Pt(4)
+        p2_r = p2.add_run()
+        p2_r.text = sdesc; p2_r.font.name = FONT_MAIN; p2_r.font.size = Pt(10); p2_r.font.color.rgb = MUTED
+
+    # =========================================================================
+    # SLIDE 6: MLFLOW 3 MODELS & AI TRIAGE
     # =========================================================================
     s5 = prs.slides.add_slide(blank)
-    _add_two_tone_title(s5, "Data Science & AI Layer (15%)", "Explainable UC @prod Models", "& MLflow 3 Traces", 5, logo_bytes)
+    _add_two_tone_title(s5, "Data Science & AI Layer (15%)", "Explainable UC @prod Models", "& MLflow 3 Traces", 6, logo_bytes)
 
     _add_rect(s5, 0.55, 1.15, 5.95, 3.85, WHITE, BORDER)
     t5a = s5.shapes.add_textbox(Inches(0.8), Inches(1.32), Inches(5.4), Inches(0.45))
@@ -437,10 +475,10 @@ def build_deck() -> Path:
     ], font_size=10.8)
 
     # =========================================================================
-    # SLIDE 6: CONTROLLED FAULT RESULTS TABLE
+    # SLIDE 7: CONTROLLED FAULT RESULTS TABLE
     # =========================================================================
     s6 = prs.slides.add_slide(blank)
-    _add_two_tone_title(s6, "Demonstration Proof · Days 1-15 vs Days 16-17", "Happy Path & 4 Controlled", "Fault Injection Outcomes", 6, logo_bytes)
+    _add_two_tone_title(s6, "Demonstration Proof · Days 1-15 vs Days 16-17", "Happy Path & 4 Controlled", "Fault Injection Outcomes", 7, logo_bytes)
 
     rows_data = [
         ["Batch & Feed", "Scenario", "Silver DQ & Quarantine Outcome", "Trust Gate", "ML Score (Pattern)", "AI Triage Category"],
@@ -489,10 +527,10 @@ def build_deck() -> Path:
                 run.font.color.rgb = WHITE if idx_r == 1 else RGBColor(203, 213, 225)
 
     # =========================================================================
-    # SLIDE 7: DASHBOARD 2 (Screenshots 2 & 3)
+    # SLIDE 8: DASHBOARD 2 (Screenshots 2 & 3)
     # =========================================================================
     s7 = prs.slides.add_slide(blank)
-    _add_two_tone_title(s7, "Analytics & BI (15%) · Operational Observability", "Dashboard 2: Pipeline Health,", "DQ & Anomaly Operations", 7, logo_bytes)
+    _add_two_tone_title(s7, "Analytics & BI (15%) · Operational Observability", "Dashboard 2: Pipeline Health,", "DQ & Anomaly Operations", 8, logo_bytes)
 
     _fit_image(s7, SCREENSHOTS["dash2_top"], 0.55, 1.15, 6.0, 4.4)
     _fit_image(s7, SCREENSHOTS["dash2_bottom"], 6.75, 1.15, 6.0, 4.4)
@@ -504,10 +542,10 @@ def build_deck() -> Path:
     ], font_size=10.5)
 
     # =========================================================================
-    # SLIDE 8: DASHBOARD 1 (Screenshots 4 & 5)
+    # SLIDE 9: DASHBOARD 1 (Screenshots 4 & 5)
     # =========================================================================
     s8 = prs.slides.add_slide(blank)
-    _add_two_tone_title(s8, "Analytics & BI (15%) · Executive & Finance Ledger", "Dashboard 1: Travel Revenue", "& Partner Reconciliation", 8, logo_bytes)
+    _add_two_tone_title(s8, "Analytics & BI (15%) · Executive & Finance Ledger", "Dashboard 1: Travel Revenue", "& Partner Reconciliation", 9, logo_bytes)
 
     _fit_image(s8, SCREENSHOTS["dash1_exec"], 0.55, 1.15, 6.0, 4.4)
     _fit_image(s8, SCREENSHOTS["dash1_recon"], 6.75, 1.15, 6.0, 4.4)
@@ -519,10 +557,10 @@ def build_deck() -> Path:
     ], font_size=10.5)
 
     # =========================================================================
-    # SLIDE 9: GENIE AGENT (Screenshot 6)
+    # SLIDE 10: GENIE AGENT (Screenshot 6)
     # =========================================================================
     s9 = prs.slides.add_slide(blank)
-    _add_two_tone_title(s9, "Conversational BI · Curated Natural-Language SQL", "Databricks Genie Agent:", "Self-Service Travel & DQ Q&A", 9, logo_bytes)
+    _add_two_tone_title(s9, "Conversational BI · Curated Natural-Language SQL", "Databricks Genie Agent:", "Self-Service Travel & DQ Q&A", 10, logo_bytes)
 
     _fit_image(s9, SCREENSHOTS["genie"], 0.55, 1.15, 7.9, 5.75)
 
@@ -540,10 +578,10 @@ def build_deck() -> Path:
     ], font_size=11)
 
     # =========================================================================
-    # SLIDE 10: TRAVEL GUARD 360 APP (Screenshot 7)
+    # SLIDE 11: TRAVEL GUARD 360 APP (Screenshot 7)
     # =========================================================================
     s10 = prs.slides.add_slide(blank)
-    _add_two_tone_title(s10, "Application Development (15%) · FastAPI + Tailwind + Chart.js", "Travel Guard 360 App:", "Inspect, Trace & Safely Approve", 10, logo_bytes)
+    _add_two_tone_title(s10, "Application Development (15%) · FastAPI + Tailwind + Chart.js", "Travel Guard 360 App:", "Inspect, Trace & Safely Approve", 11, logo_bytes)
 
     _fit_image(s10, SCREENSHOTS["triage_app"], 0.55, 1.15, 7.9, 5.75)
 
@@ -562,10 +600,10 @@ def build_deck() -> Path:
     ], font_size=10.8)
 
     # =========================================================================
-    # SLIDE 11: BUSINESS VALUE, ASSUMPTIONS & ROADMAP
+    # SLIDE 12: BUSINESS VALUE, ASSUMPTIONS & ROADMAP
     # =========================================================================
     s11 = prs.slides.add_slide(blank)
-    _add_two_tone_title(s11, "Impact, Guardrails & Next Horizon", "Measurable Business Value", "& Honest Limitations", 11, logo_bytes)
+    _add_two_tone_title(s11, "Impact, Guardrails & Next Horizon", "Measurable Business Value", "& Honest Limitations", 12, logo_bytes)
 
     _add_rect(s11, 0.55, 1.15, 5.95, 5.75, WHITE, BORDER)
     h11a = s11.shapes.add_textbox(Inches(0.85), Inches(1.35), Inches(5.3), Inches(0.4))

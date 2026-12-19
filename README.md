@@ -124,7 +124,7 @@ DE057_DATA_ANOMALY_TRIAGE_TRAVEL/
 │
 ├── data/sample/                            # Reproducible 15-day baseline + 4 fault scenario files (4.4 MB)
 ├── docs/
-│   ├── DE057-Travel-Guard-AI-Day-Hackathon.pptx # 12-slide Diggibyte AI Day presentation deck (with live screenshots)
+│   ├── DE057-Travel-Guard-AI-Day-Hackathon-v2.pptx # 13-slide Diggibyte AI Day presentation deck (with all 10 live screenshots)
 │   ├── DEMO_WALKTHROUGH.md                 # 4-minute hackathon demo recording script
 │   ├── PRESENTATION_SLIDES.md              # Concise 8-slide hackathon presentation deck outline
 │   └── generate_hackathon_ppt.py           # Python script generating the branded PPTX deck
