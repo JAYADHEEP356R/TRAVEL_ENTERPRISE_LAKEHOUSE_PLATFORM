@@ -1,0 +1,29 @@
+{
+  "generated_at_utc": "2026-12-19T05:18:51Z",
+  "seed": 42,
+  "base_path": "data\\sample",
+  "baseline_start_date": "2026-12-04",
+  "happy_path_date": "2026-12-18",
+  "fault_injection_date": "2026-12-19",
+  "baseline_days": 15,
+  "total_booking_events_baseline": 5399,
+  "total_partner_settlements_baseline": 4279,
+  "fault_scenarios": {
+    "volume_null_spike": {
+      "booking_events": 1162,
+      "partner_settlements": 906
+    },
+    "dist_and_duplicates": {
+      "booking_events": 416,
+      "partner_settlements": 440
+    },
+    "schema_drift": {
+      "booking_events": 396,
+      "partner_settlements": 307
+    },
+    "freshness_breach": {
+      "booking_events": 400,
+      "partner_settlements": 312
+    }
+  }
+}

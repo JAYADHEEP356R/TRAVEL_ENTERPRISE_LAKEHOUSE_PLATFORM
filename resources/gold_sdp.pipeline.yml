@@ -1,0 +1,30 @@
+resources:
+  pipelines:
+    de057_gold_sdp:
+      name: "[${bundle.target}] DE-057 Gold Analytics & Trust SDP"
+      catalog: ${var.catalog}
+      schema: gold
+      serverless: true
+      photon: true
+      development: true
+      continuous: false
+      channel: CURRENT
+      edition: ADVANCED
+      root_path: ../src/pipelines/gold_sdp
+      libraries:
+        - glob:
+            include: ../src/pipelines/gold_sdp/transformations/**
+      event_log:
+        catalog: ${var.catalog}
+        schema: ops
+        name: gold_sdp_event_log
+      notifications:
+        - email_recipients:
+            - ${var.alert_email}
+          alerts:
+            - on-update-failure
+            - on-flow-failure
+      configuration:
+        de057.catalog: ${var.catalog}
+        pipelines.numUpdateRetryAttempts: "0"
+        pipelines.maxFlowRetryAttempts: "0"

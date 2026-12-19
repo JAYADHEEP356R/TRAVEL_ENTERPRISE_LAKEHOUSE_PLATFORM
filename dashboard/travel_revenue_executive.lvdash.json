@@ -1,0 +1,846 @@
+{
+  "datasets": [
+    {
+      "name": "ds_bookings",
+      "displayName": "Daily Travel Bookings",
+      "queryLines": [
+        "SELECT CAST(batch_date AS DATE) AS batch_date, partner_code, partner_name,\n",
+        "       category, partner_tier, channel, product_type,\n",
+        "       total_bookings, confirmed_bookings, modified_bookings, cancelled_bookings,\n",
+        "       late_arrival_bookings, gross_fare_usd, total_tax_usd,\n",
+        "       total_booking_value_usd, avg_fare_usd\n",
+        "FROM daily_travel_bookings\n",
+        "ORDER BY batch_date"
+      ],
+      "columns": [
+        {
+          "displayName": "Total Bookings",
+          "description": "Total deduplicated bookings",
+          "expression": "SUM(`total_bookings`)"
+        },
+        {
+          "displayName": "Total Revenue",
+          "description": "Total booking value (fare + tax) in USD",
+          "expression": "SUM(`total_booking_value_usd`)"
+        },
+        {
+          "displayName": "Confirmed Bookings",
+          "description": "Confirmed bookings count",
+          "expression": "SUM(`confirmed_bookings`)"
+        },
+        {
+          "displayName": "Modified Bookings",
+          "description": "Modified bookings count",
+          "expression": "SUM(`modified_bookings`)"
+        },
+        {
+          "displayName": "Cancelled Bookings",
+          "description": "Cancelled bookings count",
+          "expression": "SUM(`cancelled_bookings`)"
+        }
+      ]
+    },
+    {
+      "name": "ds_recon",
+      "displayName": "Partner Reconciliation",
+      "queryLines": [
+        "SELECT CAST(batch_date AS DATE) AS batch_date, partner_code, partner_name,\n",
+        "       category, partner_tier, expected_settle_bookings, settled_bookings,\n",
+        "       unmatched_bookings, expected_gross_usd, settled_gross_usd,\n",
+        "       settled_commission_usd, settled_net_payable_usd, gross_variance_usd,\n",
+        "       quarantined_records, revenue_at_risk_usd\n",
+        "FROM partner_reconciliation\n",
+        "ORDER BY batch_date, partner_code"
+      ],
+      "columns": [
+        {
+          "displayName": "Settlement Match Rate",
+          "description": "Ratio of settled bookings to expected settle bookings",
+          "expression": "SUM(`settled_bookings`) * 1.0 / GREATEST(SUM(`expected_settle_bookings`), 1)"
+        }
+      ]
+    },
+    {
+      "name": "ds_destinations",
+      "displayName": "Top Destinations",
+      "queryLines": [
+        "WITH ranked AS (\n",
+        "  SELECT destination_code, COUNT(*) AS cnt,\n",
+        "         ROW_NUMBER() OVER (ORDER BY COUNT(*) DESC) AS rn\n",
+        "  FROM booking_traceability\n",
+        "  GROUP BY destination_code\n",
+        ")\n",
+        "SELECT CASE WHEN r.rn <= 6 THEN b.destination_code ELSE 'Other' END AS destination_group,\n",
+        "       CAST(b.batch_date AS DATE) AS batch_date,\n",
+        "       b.category, b.channel, b.partner_name,\n",
+        "       COUNT(*) AS bookings,\n",
+        "       ROUND(SUM(b.booking_gross_usd), 2) AS booking_value_usd\n",
+        "FROM booking_traceability b\n",
+        "JOIN ranked r ON b.destination_code = r.destination_code\n",
+        "GROUP BY 1, 2, 3, 4, 5"
+      ]
+    },
+    {
+      "name": "ds_top_routes",
+      "displayName": "Top 10 Travel Routes",
+      "queryLines": [
+        "SELECT CONCAT(origin_code, ' -> ', destination_code) AS route,\n",
+        "       COUNT(*) AS bookings,\n",
+        "       ROUND(SUM(booking_gross_usd), 2) AS booking_value_usd\n",
+        "FROM booking_traceability\n",
+        "GROUP BY 1\n",
+        "ORDER BY booking_value_usd DESC\n",
+        "LIMIT 10"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "executive_overview",
+      "displayName": "Executive Overview",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "header_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Travel Revenue & Operations Overview"
+              ]
+            }
+          },
+          "position": {"x": 0, "y": 0, "width": 12, "height": 1}
+        },
+        {
+          "widget": {
+            "name": "header_subtitle",
+            "multilineTextboxSpec": {
+              "lines": [
+                "Live Travel booking volume, revenue trends, top destinations, partner performance, and channel mix from jayadheep_r.gold."
+              ]
+            }
+          },
+          "position": {"x": 0, "y": 1, "width": 12, "height": 1}
+        },
+        {
+          "widget": {
+            "name": "kpi_total_bookings",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_bookings",
+                  "fields": [
+                    {"name": "measure(Total Bookings)", "expression": "MEASURE(`Total Bookings`)"},
+                    {"name": "daily(batch_date)", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"}
+                  ],
+                  "disaggregated": false,
+                  "orders": [
+                    {"direction": "DESC", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"}
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {"fieldName": "measure(Total Bookings)", "displayName": "Total Bookings"},
+                "period": {"fieldName": "daily(batch_date)"}
+              },
+              "frame": {"showTitle": true, "title": "Total Bookings"}
+            }
+          },
+          "position": {"x": 0, "y": 2, "width": 4, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "kpi_total_revenue",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_bookings",
+                  "fields": [
+                    {"name": "measure(Total Revenue)", "expression": "MEASURE(`Total Revenue`)"},
+                    {"name": "daily(batch_date)", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"}
+                  ],
+                  "disaggregated": false,
+                  "orders": [
+                    {"direction": "DESC", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"}
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Total Revenue)",
+                  "displayName": "Total Earnings",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {"type": "max", "places": 2}
+                  }
+                },
+                "period": {"fieldName": "daily(batch_date)"}
+              },
+              "frame": {"showTitle": true, "title": "Total Booking Revenue"}
+            }
+          },
+          "position": {"x": 4, "y": 2, "width": 4, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "kpi_match_rate",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_recon",
+                  "fields": [
+                    {"name": "measure(Settlement Match Rate)", "expression": "MEASURE(`Settlement Match Rate`)"},
+                    {"name": "daily(batch_date)", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"}
+                  ],
+                  "disaggregated": false,
+                  "orders": [
+                    {"direction": "DESC", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"}
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Settlement Match Rate)",
+                  "displayName": "Settlement Match Rate",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {"type": "max", "places": 1}
+                  }
+                },
+                "period": {"fieldName": "daily(batch_date)"}
+              },
+              "frame": {"showTitle": true, "title": "Settlement Match Rate"}
+            }
+          },
+          "position": {"x": 8, "y": 2, "width": 4, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "revenue_overview_area",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_bookings",
+                  "fields": [
+                    {"name": "daily(batch_date)", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"},
+                    {"name": "measure(Total Revenue)", "expression": "MEASURE(`Total Revenue`)"}
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "area",
+              "encodings": {
+                "x": {"fieldName": "daily(batch_date)", "scale": {"type": "temporal"}, "displayName": "Batch Date"},
+                "y": {
+                  "scale": {"type": "quantitative"},
+                  "fields": [{"fieldName": "measure(Total Revenue)", "displayName": "Booking Revenue (USD)"}]
+                }
+              },
+              "frame": {"showTitle": true, "title": "Revenue Overview (Daily Trend)"}
+            }
+          },
+          "position": {"x": 0, "y": 5, "width": 8, "height": 6}
+        },
+        {
+          "widget": {
+            "name": "top_destinations_pie",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_destinations",
+                  "fields": [
+                    {"name": "sum(bookings)", "expression": "SUM(`bookings`)"},
+                    {"name": "destination_group", "expression": "`destination_group`"}
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "pie",
+              "encodings": {
+                "angle": {"fieldName": "sum(bookings)", "scale": {"type": "quantitative"}, "displayName": "Bookings"},
+                "color": {"fieldName": "destination_group", "scale": {"type": "categorical"}, "displayName": "Destination"},
+                "label": {"show": true}
+              },
+              "frame": {"showTitle": true, "title": "Top Destinations (Share)"}
+            }
+          },
+          "position": {"x": 8, "y": 5, "width": 4, "height": 6}
+        },
+        {
+          "widget": {
+            "name": "booking_lifecycle_bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_bookings",
+                  "fields": [
+                    {"name": "category", "expression": "`category`"},
+                    {"name": "measure(Confirmed Bookings)", "expression": "MEASURE(`Confirmed Bookings`)"},
+                    {"name": "measure(Modified Bookings)", "expression": "MEASURE(`Modified Bookings`)"},
+                    {"name": "measure(Cancelled Bookings)", "expression": "MEASURE(`Cancelled Bookings`)"}
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "scale": {"type": "quantitative"},
+                  "fields": [
+                    {"fieldName": "measure(Confirmed Bookings)", "displayName": "Confirmed"},
+                    {"fieldName": "measure(Modified Bookings)", "displayName": "Modified"},
+                    {"fieldName": "measure(Cancelled Bookings)", "displayName": "Cancelled"}
+                  ]
+                },
+                "y": {"fieldName": "category", "scale": {"type": "categorical"}, "displayName": "Category"},
+                "color": {
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {"value": "Confirmed", "color": "#009E73"},
+                      {"value": "Modified", "color": "#E69F00"},
+                      {"value": "Cancelled", "color": "#D55E00"}
+                    ]
+                  }
+                },
+                "label": {"show": true}
+              },
+              "frame": {"showTitle": true, "title": "Booking Lifecycle Breakdown by Category (Confirmed / Modified / Cancelled)"}
+            }
+          },
+          "position": {"x": 0, "y": 11, "width": 12, "height": 4}
+        },
+        {
+          "widget": {
+            "name": "revenue_by_partner",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_bookings",
+                  "fields": [
+                    {"name": "partner_name", "expression": "`partner_name`"},
+                    {"name": "category", "expression": "`category`"},
+                    {"name": "measure(Total Revenue)", "expression": "MEASURE(`Total Revenue`)"}
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {"fieldName": "measure(Total Revenue)", "scale": {"type": "quantitative"}, "displayName": "Revenue (USD)"},
+                "y": {"fieldName": "partner_name", "scale": {"type": "categorical", "sort": {"by": "x-reversed"}}, "displayName": "Travel Partner"},
+                "color": {
+                  "fieldName": "category",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {"value": "AIRLINE", "color": "#0072B2"},
+                      {"value": "HOTEL", "color": "#009E73"},
+                      {"value": "CRUISE", "color": "#6929C4"},
+                      {"value": "CAR", "color": "#E69F00"}
+                    ]
+                  },
+                  "displayName": "Category"
+                },
+                "label": {"show": true}
+              },
+              "frame": {"showTitle": true, "title": "Revenue by Travel Partner"}
+            }
+          },
+          "position": {"x": 0, "y": 15, "width": 6, "height": 6}
+        },
+        {
+          "widget": {
+            "name": "bookings_by_channel_product",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_bookings",
+                  "fields": [
+                    {"name": "channel", "expression": "`channel`"},
+                    {"name": "product_type", "expression": "`product_type`"},
+                    {"name": "measure(Total Bookings)", "expression": "MEASURE(`Total Bookings`)"}
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {"fieldName": "channel", "scale": {"type": "categorical"}, "displayName": "Channel"},
+                "y": {"fieldName": "measure(Total Bookings)", "scale": {"type": "quantitative"}, "displayName": "Bookings"},
+                "color": {
+                  "fieldName": "product_type",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {"value": "FLIGHT", "color": "#0072B2"},
+                      {"value": "HOTEL", "color": "#009E73"},
+                      {"value": "PACKAGE", "color": "#E69F00"},
+                      {"value": "CAR", "color": "#CC79A7"}
+                    ]
+                  },
+                  "displayName": "Product"
+                },
+                "label": {"show": true}
+              },
+              "frame": {"showTitle": true, "title": "Bookings by Channel & Product Type"}
+            }
+          },
+          "position": {"x": 6, "y": 15, "width": 6, "height": 6}
+        }
+      ]
+    },
+    {
+      "name": "partner_recon_routes",
+      "displayName": "Partner Reconciliation & Routes",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "recon_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Partner Financial Reconciliation & Top Routes"
+              ]
+            }
+          },
+          "position": {"x": 0, "y": 0, "width": 12, "height": 1}
+        },
+        {
+          "widget": {
+            "name": "kpi_expected_gross",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_recon",
+                  "fields": [
+                    {"name": "sum(expected_gross_usd)", "expression": "SUM(`expected_gross_usd`)"},
+                    {"name": "daily(batch_date)", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"}
+                  ],
+                  "disaggregated": false,
+                  "orders": [
+                    {"direction": "DESC", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"}
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(expected_gross_usd)",
+                  "displayName": "Expected Gross",
+                  "format": {"type": "number-currency", "currencyCode": "USD", "abbreviation": "compact", "decimalPlaces": {"type": "max", "places": 2}}
+                },
+                "period": {"fieldName": "daily(batch_date)"}
+              },
+              "frame": {"showTitle": true, "title": "Expected Gross (USD)"}
+            }
+          },
+          "position": {"x": 0, "y": 1, "width": 4, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "kpi_settled_net",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_recon",
+                  "fields": [
+                    {"name": "sum(settled_net_payable_usd)", "expression": "SUM(`settled_net_payable_usd`)"},
+                    {"name": "daily(batch_date)", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"}
+                  ],
+                  "disaggregated": false,
+                  "orders": [
+                    {"direction": "DESC", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"}
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(settled_net_payable_usd)",
+                  "displayName": "Settled Net Payable",
+                  "format": {"type": "number-currency", "currencyCode": "USD", "abbreviation": "compact", "decimalPlaces": {"type": "max", "places": 2}}
+                },
+                "period": {"fieldName": "daily(batch_date)"}
+              },
+              "frame": {"showTitle": true, "title": "Settled Net Payable (USD)"}
+            }
+          },
+          "position": {"x": 4, "y": 1, "width": 4, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "kpi_revenue_at_risk",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_recon",
+                  "fields": [
+                    {"name": "sum(revenue_at_risk_usd)", "expression": "SUM(`revenue_at_risk_usd`)"},
+                    {"name": "daily(batch_date)", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"}
+                  ],
+                  "disaggregated": false,
+                  "orders": [
+                    {"direction": "DESC", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"}
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(revenue_at_risk_usd)",
+                  "displayName": "Revenue at Risk",
+                  "format": {"type": "number-currency", "currencyCode": "USD", "abbreviation": "compact", "decimalPlaces": {"type": "max", "places": 2}}
+                },
+                "period": {"fieldName": "daily(batch_date)"}
+              },
+              "frame": {"showTitle": true, "title": "Revenue at Risk (Quarantined)"}
+            }
+          },
+          "position": {"x": 8, "y": 1, "width": 4, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "expected_vs_settled_bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_recon",
+                  "fields": [
+                    {"name": "partner_name", "expression": "`partner_name`"},
+                    {"name": "sum(expected_gross_usd)", "expression": "SUM(`expected_gross_usd`)"},
+                    {"name": "sum(settled_gross_usd)", "expression": "SUM(`settled_gross_usd`)"}
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "mark": {"layout": "group"},
+              "encodings": {
+                "x": {"fieldName": "partner_name", "scale": {"type": "categorical"}, "displayName": "Partner"},
+                "y": {
+                  "scale": {"type": "quantitative"},
+                  "fields": [
+                    {"fieldName": "sum(expected_gross_usd)", "displayName": "Expected Gross"},
+                    {"fieldName": "sum(settled_gross_usd)", "displayName": "Settled Gross"}
+                  ]
+                },
+                "color": {
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {"value": "Expected Gross", "color": "#0072B2"},
+                      {"value": "Settled Gross", "color": "#009E73"}
+                    ]
+                  }
+                }
+              },
+              "frame": {"showTitle": true, "title": "Expected vs. Settled Gross by Partner"}
+            }
+          },
+          "position": {"x": 0, "y": 4, "width": 6, "height": 6}
+        },
+        {
+          "widget": {
+            "name": "top_routes_bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_top_routes",
+                  "fields": [
+                    {"name": "route", "expression": "`route`"},
+                    {"name": "booking_value_usd", "expression": "`booking_value_usd`"}
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {"fieldName": "booking_value_usd", "scale": {"type": "quantitative"}, "displayName": "Booking Value (USD)"},
+                "y": {"fieldName": "route", "scale": {"type": "categorical", "sort": {"by": "x-reversed"}}, "displayName": "Route"},
+                "color": {
+                  "fieldName": "booking_value_usd",
+                  "scale": {
+                    "type": "quantitative",
+                    "colorRamp": {
+                      "mode": "custom-sequential",
+                      "colors": {"start": "#56B4E9", "end": "#6929C4"}
+                    }
+                  }
+                },
+                "label": {"show": true}
+              },
+              "frame": {"showTitle": true, "title": "Top 10 Travel Routes by Value"}
+            }
+          },
+          "position": {"x": 6, "y": 4, "width": 6, "height": 6}
+        },
+        {
+          "widget": {
+            "name": "partner_recon_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_recon",
+                  "fields": [
+                    {"name": "partner_code", "expression": "`partner_code`"},
+                    {"name": "partner_name", "expression": "`partner_name`"},
+                    {"name": "category", "expression": "`category`"},
+                    {"name": "partner_tier", "expression": "`partner_tier`"},
+                    {"name": "sum(expected_settle_bookings)", "expression": "SUM(`expected_settle_bookings`)"},
+                    {"name": "sum(settled_bookings)", "expression": "SUM(`settled_bookings`)"},
+                    {"name": "sum(unmatched_bookings)", "expression": "SUM(`unmatched_bookings`)"},
+                    {"name": "sum(expected_gross_usd)", "expression": "SUM(`expected_gross_usd`)"},
+                    {"name": "sum(settled_net_payable_usd)", "expression": "SUM(`settled_net_payable_usd`)"},
+                    {"name": "sum(gross_variance_usd)", "expression": "SUM(`gross_variance_usd`)"},
+                    {"name": "sum(quarantined_records)", "expression": "SUM(`quarantined_records`)"},
+                    {"name": "sum(revenue_at_risk_usd)", "expression": "SUM(`revenue_at_risk_usd`)"}
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {"fieldName": "partner_code", "displayName": "Partner Code"},
+                  {"fieldName": "partner_name", "displayName": "Partner Name"},
+                  {"fieldName": "category", "displayName": "Category"},
+                  {"fieldName": "partner_tier", "displayName": "Tier"},
+                  {"fieldName": "sum(expected_settle_bookings)", "displayName": "Expected"},
+                  {"fieldName": "sum(settled_bookings)", "displayName": "Settled"},
+                  {"fieldName": "sum(unmatched_bookings)", "displayName": "Unmatched"},
+                  {
+                    "fieldName": "sum(expected_gross_usd)",
+                    "displayName": "Expected Gross ($)",
+                    "format": {"type": "number-currency", "currencyCode": "USD", "decimalPlaces": {"type": "exact", "places": 2}}
+                  },
+                  {
+                    "fieldName": "sum(settled_net_payable_usd)",
+                    "displayName": "Settled Net ($)",
+                    "format": {"type": "number-currency", "currencyCode": "USD", "decimalPlaces": {"type": "exact", "places": 2}}
+                  },
+                  {
+                    "fieldName": "sum(gross_variance_usd)",
+                    "displayName": "Variance ($)",
+                    "format": {"type": "number-currency", "currencyCode": "USD", "decimalPlaces": {"type": "exact", "places": 2}}
+                  },
+                  {"fieldName": "sum(quarantined_records)", "displayName": "Quarantined"},
+                  {
+                    "fieldName": "sum(revenue_at_risk_usd)",
+                    "displayName": "At Risk ($)",
+                    "format": {"type": "number-currency", "currencyCode": "USD", "decimalPlaces": {"type": "exact", "places": 2}},
+                    "style": {
+                      "type": "basic",
+                      "rules": [
+                        {
+                          "condition": {"operand": {"type": "data-value", "value": "0"}, "operator": ">"},
+                          "backgroundColor": {"hex": "#FFE4E6"}
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "frame": {"showTitle": true, "title": "Partner Financial Reconciliation Ledger"}
+            }
+          },
+          "position": {"x": 0, "y": 10, "width": 12, "height": 7}
+        }
+      ]
+    },
+    {
+      "name": "filters",
+      "displayName": "Filters",
+      "pageType": "PAGE_TYPE_GLOBAL_FILTERS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "filter_date",
+            "queries": [
+              {
+                "name": "q_date",
+                "query": {
+                  "datasetName": "ds_bookings",
+                  "fields": [{"name": "batch_date", "expression": "`batch_date`"}],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [{"fieldName": "batch_date", "queryName": "q_date"}]
+              },
+              "frame": {"showTitle": true, "title": "Batch Date"}
+            }
+          },
+          "position": {"x": 0, "y": 0, "width": 3, "height": 2}
+        },
+        {
+          "widget": {
+            "name": "filter_category",
+            "queries": [
+              {
+                "name": "q_category",
+                "query": {
+                  "datasetName": "ds_bookings",
+                  "fields": [{"name": "category", "expression": "`category`"}],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [{"fieldName": "category", "displayName": "Category", "queryName": "q_category"}]
+              },
+              "frame": {"showTitle": true, "title": "Category"}
+            }
+          },
+          "position": {"x": 3, "y": 0, "width": 3, "height": 2}
+        },
+        {
+          "widget": {
+            "name": "filter_channel",
+            "queries": [
+              {
+                "name": "q_channel",
+                "query": {
+                  "datasetName": "ds_bookings",
+                  "fields": [{"name": "channel", "expression": "`channel`"}],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [{"fieldName": "channel", "displayName": "Channel", "queryName": "q_channel"}]
+              },
+              "frame": {"showTitle": true, "title": "Channel"}
+            }
+          },
+          "position": {"x": 6, "y": 0, "width": 3, "height": 2}
+        },
+        {
+          "widget": {
+            "name": "filter_partner",
+            "queries": [
+              {
+                "name": "q_partner",
+                "query": {
+                  "datasetName": "ds_bookings",
+                  "fields": [{"name": "partner_name", "expression": "`partner_name`"}],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [{"fieldName": "partner_name", "displayName": "Partner", "queryName": "q_partner"}]
+              },
+              "frame": {"showTitle": true, "title": "Travel Partner"}
+            }
+          },
+          "position": {"x": 9, "y": 0, "width": 3, "height": 2}
+        }
+      ]
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {"light": "#F4F7FE", "dark": "#0F172A"},
+      "widgetBackgroundColor": {"light": "#FFFFFF", "dark": "#1E293B"},
+      "widgetBorderColor": {"light": "#E2E8F0", "dark": "#334155"},
+      "fontColor": {"light": "#0F172A", "dark": "#F8FAFC"},
+      "selectionColor": {"light": "#0072B2", "dark": "#60A5FA"},
+      "fontFamily": "Inter",
+      "widgetCornerRadius": 12,
+      "visualizationColors": [
+        "#0072B2",
+        "#009E73",
+        "#E69F00",
+        "#CC79A7",
+        "#56B4E9",
+        "#D55E00",
+        "#6929C4",
+        "#94A3B8"
+      ],
+      "widgetHeaderAlignment": "LEFT"
+    },
+    "genieSpace": {
+      "isEnabled": true,
+      "overrideId": "01f1fb7323e4156a8ba91258000ff0ce",
+      "enablementMode": "ENABLED"
+    }
+  }
+}

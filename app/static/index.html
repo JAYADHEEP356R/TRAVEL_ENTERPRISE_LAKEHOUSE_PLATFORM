@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DE-057 Travel Guard · Anomaly Triage 360</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #F4F6FA; color: #0F172A; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .sidebar-scroll::-webkit-scrollbar { width: 4px; }
+    .sidebar-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,.25); border-radius: 4px; }
+    .card-elevated { background: #FFFFFF; border: 1px solid #E5E9F2; border-radius: 16px; box-shadow: 0 1px 2px rgba(15,23,42,0.03); }
+    .card-hero { background: linear-gradient(180deg, #FFFDF8 0%, #FAF5E8 100%); border: 1px solid #EFE2C4; border-radius: 16px; box-shadow: 0 1px 2px rgba(15,23,42,0.03); }
+    .nav-item { transition: all .15s ease; }
+    .nav-item:hover { background: rgba(255,255,255,0.06); color: #F8FAFC; }
+    .nav-active { background: #1A325D !important; color: #FFFFFF !important; border: 1px solid rgba(96,165,250,0.22); box-shadow: 0 2px 6px rgba(0,0,0,0.18); }
+    @keyframes spinOnce { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .spinning svg { animation: spinOnce .8s linear infinite; }
+  </style>
+</head>
+<body class="min-h-screen flex bg-[#F4F6FA] text-slate-900">
+
+  <!-- Left Dark-Navy Sidebar -->
+  <aside class="w-[254px] shrink-0 bg-[#0D1526] text-slate-300 flex flex-col fixed inset-y-0 left-0 z-30 border-r border-slate-800/80">
+    <!-- Brand -->
+    <div class="px-5 py-5 border-b border-slate-800/90 flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-[#14223B] border border-[#C8A253]/70 flex items-center justify-center shrink-0">
+        <span class="text-[#E4C275] font-serif font-bold text-lg leading-none">T</span>
+      </div>
+      <div>
+        <div class="text-white font-semibold text-sm tracking-wider leading-tight">TRAVEL GUARD</div>
+        <div class="text-[9.5px] font-medium tracking-[0.14em] text-[#C8A253] uppercase mt-0.5">ANOMALY TRIAGE SUITE</div>
+      </div>
+    </div>
+
+    <!-- Context Block -->
+    <div class="px-5 py-4 border-b border-slate-800/70">
+      <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">DE-057 MEDALLION LAKEHOUSE</div>
+      <div class="text-white font-semibold text-[15px] mt-1">Travel Operations · 360</div>
+      <div class="text-xs text-slate-400 mt-0.5">Bronze · Silver · Gold + MLflow 3</div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto sidebar-scroll" id="sidebarNav">
+      <button data-tab="pulse" class="nav-item nav-active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13.5px] font-medium text-left">
+        <svg class="w-4 h-4 shrink-0 text-blue-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>Executive pulse</span>
+      </button>
+      <button data-tab="triage" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13.5px] font-medium text-left text-slate-300">
+        <span class="flex items-center gap-3">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+          <span>Incident triage &amp; AI</span>
+        </span>
+        <span id="navOpenBadge" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/30 tabular">0</span>
+      </button>
+      <button data-tab="quarantine" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13.5px] font-medium text-left text-slate-300">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span>Quarantine &amp; DQ</span>
+      </button>
+      <button data-tab="mlflow" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13.5px] font-medium text-left text-slate-300">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 3 5-6"/></svg>
+        <span>MLflow 3 &amp; forecasts</span>
+      </button>
+      <button data-tab="traceability" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13.5px] font-medium text-left text-slate-300">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+        <span>Record traceability</span>
+      </button>
+      <button data-tab="governance" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13.5px] font-medium text-left text-slate-300">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 3l1.9 4.2L18 9.1l-4.1 1.9L12 15.2l-1.9-4.2L6 9.1l4.1-1.9L12 3z"/><path d="M5 18l.9 2.1L8 21l-2.1.9L5 24l-.9-2.1L2 21l2.1-.9L5 18z"/></svg>
+        <span>Audit &amp; Genie</span>
+      </button>
+    </nav>
+
+    <!-- Bottom Live Status -->
+    <div class="px-5 py-4 border-t border-slate-800/80 text-xs">
+      <div class="flex items-center gap-2 text-slate-200 font-medium">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]"></span>
+        <span>SQL Warehouse Live</span>
+      </div>
+      <div class="text-slate-400 mt-1 truncate">jayadheep.r@diggibyte.com</div>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 ml-[254px] min-h-screen flex flex-col">
+    <!-- Sticky Top Header -->
+    <header class="bg-white border-b border-slate-200/80 sticky top-0 z-20 px-7 py-3.5 flex items-center justify-between">
+      <div>
+        <div class="text-[10.5px] font-semibold tracking-[0.13em] uppercase text-[#A88232]">TRAVEL GUARD EXECUTIVE OPERATIONS</div>
+        <h1 id="pageTitle" class="text-xl font-bold text-slate-900 tracking-tight leading-snug">Executive pulse</h1>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <span class="inline-flex items-center px-3.5 py-1.5 rounded-full text-xs font-medium bg-blue-50 text-blue-600 border border-blue-200/80">
+          MLflow 3 + UC Tracing
+        </span>
+        <button id="refreshBtn" title="Refresh live Databricks telemetry" class="w-9 h-9 rounded-full border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </button>
+        <a id="headerGenieLink" href="https://diggibyte.databricks.com/genie/rooms/01f1fb7323e4156a8ba91258000ff0ce?o=7474644116043573" target="_blank" rel="noopener"
+           class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 transition">
+          <span>Genie Space</span>
+          <span class="text-slate-500">↗</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Toast Banner -->
+    <div id="toastBanner" class="hidden mx-7 mt-4 px-4 py-3 rounded-xl border text-sm font-medium flex items-center justify-between"></div>
+
+    <!-- Content Stage -->
+    <main class="p-7 flex-1 space-y-6">
+      <!-- Loading overlay -->
+      <div id="loadingBox" class="card-elevated p-10 text-center text-slate-500 text-sm">
+        Connecting to Serverless SQL Warehouse &amp; loading Unity Catalog telemetry...
+      </div>
+
+      <!-- TAB 1: EXECUTIVE PULSE -->
+      <section id="view-pulse" class="hidden space-y-6">
+        <!-- 4 KPI Cards Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+          <div class="card-hero p-5 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-xs font-medium text-slate-600">
+              <span>Overall DQ pass rate</span>
+              <span class="text-[#A88232] text-sm">↗</span>
+            </div>
+            <div id="kpiPassRate" class="text-[32px] font-bold tracking-tight text-slate-900 tabular mt-2.5">—</div>
+            <div id="kpiPassSub" class="text-xs text-slate-500 mt-2">Loading batches...</div>
+          </div>
+
+          <div class="card-elevated p-5 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+              <span>Quarantined records</span>
+              <span class="text-slate-400 text-sm">⇄</span>
+            </div>
+            <div id="kpiQuarCount" class="text-[32px] font-bold tracking-tight text-slate-900 tabular mt-2.5">—</div>
+            <div id="kpiQuarSub" class="text-xs text-slate-500 mt-2">Zero silent data loss</div>
+          </div>
+
+          <div class="card-elevated p-5 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+              <span>Revenue at risk</span>
+              <span class="text-[#A88232] text-sm">↘</span>
+            </div>
+            <div id="kpiRiskUsd" class="text-[32px] font-bold tracking-tight text-slate-900 tabular mt-2.5">—</div>
+            <div id="kpiRiskSub" class="text-xs text-slate-500 mt-2">Isolated before Gold publish</div>
+          </div>
+
+          <div class="card-elevated p-5 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+              <span>Active incidents</span>
+              <span class="text-blue-600 text-sm">↙</span>
+            </div>
+            <div id="kpiIncidents" class="text-[32px] font-bold tracking-tight text-slate-900 tabular mt-2.5">—</div>
+            <div id="kpiIncSub" class="text-xs text-slate-500 mt-2">Claude Haiku 5.5 + MLflow 3</div>
+          </div>
+        </div>
+
+        <!-- Asymmetric 2-Column Row -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+          <!-- Left: Volume & Surge Pulse Chart -->
+          <div class="xl:col-span-7 card-elevated p-6 flex flex-col">
+            <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+              <div>
+                <h2 class="text-base font-semibold text-slate-900">Daily volume &amp; surge pulse</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Actual ingested volume vs HuberRegressor forecast &amp; upper surge bound · Hover points to inspect</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-[11px] font-medium" id="pulseFeedSwitch">
+                  <button data-feed="ALL" class="px-2.5 py-1 rounded-md bg-white shadow-sm text-slate-900">All feeds</button>
+                  <button data-feed="booking_events" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900">Bookings</button>
+                  <button data-feed="partner_settlements" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900">Settlements</button>
+                </div>
+                <span class="px-2.5 py-1 rounded-md border border-slate-200 text-[10px] font-semibold tracking-wider uppercase text-slate-600">360 INSIGHTS</span>
+              </div>
+            </div>
+            <div class="relative flex-1 min-h-[290px]">
+              <canvas id="pulseChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Right: Executive Briefing Card -->
+          <div class="xl:col-span-5 card-elevated p-6 flex flex-col">
+            <div>
+              <h2 class="text-base font-semibold text-slate-900">Executive briefing</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Key highlights from live Unity Catalog telemetry</p>
+            </div>
+            <div id="briefingList" class="mt-4 space-y-3.5 flex-1"></div>
+          </div>
+        </div>
+
+        <!-- Batch Trust Gate Ledger -->
+        <div class="card-elevated overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-semibold text-slate-900">Batch trust gate &amp; anomaly ledger</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Recent batches evaluated by Silver DQ gates &amp; UC @prod IsolationForest</p>
+            </div>
+            <button onclick="switchTab('triage')" class="text-xs font-semibold text-blue-600 hover:text-blue-700">Open Triage Queue →</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50/80 text-slate-500 uppercase tracking-wider text-[10.5px] border-b border-slate-200/70">
+                <tr>
+                  <th class="px-5 py-3">Batch Date</th>
+                  <th class="px-4 py-3">Feed</th>
+                  <th class="px-4 py-3">Trust Gate</th>
+                  <th class="px-4 py-3 text-right">Raw Rows</th>
+                  <th class="px-4 py-3 text-right">Quarantined</th>
+                  <th class="px-4 py-3 text-right">USD at Risk</th>
+                  <th class="px-4 py-3 text-right">Lag (min)</th>
+                  <th class="px-4 py-3 text-right">ML Risk</th>
+                  <th class="px-4 py-3">Pattern</th>
+                  <th class="px-5 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="pulseTrustTable" class="divide-y divide-slate-100 tabular"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: INCIDENT TRIAGE & AI -->
+      <section id="view-triage" class="hidden space-y-6">
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+          <!-- Incident Selector List -->
+          <div class="xl:col-span-4 card-elevated p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-semibold text-slate-900">Flagged incidents</h2>
+              <span id="incidentCountLabel" class="text-xs text-slate-500 tabular"></span>
+            </div>
+            <div id="incidentList" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Active Incident Evidence + Approval -->
+          <div class="xl:col-span-8 space-y-5" id="incidentDetailWrap">
+            <div class="card-elevated p-6" id="incidentEvidenceCard"></div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <!-- 7-Feature Attribution Chart -->
+              <div class="card-elevated p-5">
+                <h3 class="text-sm font-semibold text-slate-900">7-Feature ML signal attribution</h3>
+                <p class="text-xs text-slate-500 mt-0.5 mb-3">Quantitative drivers behind the IsolationForest &amp; SLA score</p>
+                <div class="h-[240px] relative">
+                  <canvas id="featureChart"></canvas>
+                </div>
+              </div>
+
+              <!-- Human-in-the-Loop Safe Action Approval -->
+              <div class="card-elevated p-5">
+                <h3 class="text-sm font-semibold text-slate-900">Controlled remediation approval</h3>
+                <p class="text-xs text-slate-500 mt-0.5 mb-3">Writes immutable audit proof to <code class="text-[11px] bg-slate-100 px-1.5 py-0.5 rounded">ops.triage_actions_audit</code></p>
+                <form id="safeActionForm" class="space-y-3">
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Remediation Action</label>
+                    <select id="actType" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30">
+                      <option value="DRY_RUN_QUARANTINE_REPLAY">DRY_RUN_QUARANTINE_REPLAY (Safe Test Mode)</option>
+                      <option value="HOLD_DOWNSTREAM_PUBLISH">HOLD_DOWNSTREAM_PUBLISH (Block Gold Release)</option>
+                      <option value="ACKNOWLEDGE_AND_ROUTE">ACKNOWLEDGE_AND_ROUTE (Assign Owner Team)</option>
+                      <option value="MARK_RESOLVED">MARK_RESOLVED (Close After Partner Fix)</option>
+                    </select>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label class="block text-xs font-medium text-slate-700 mb-1">Safeguard Mode</label>
+                      <select id="actMode" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs bg-white">
+                        <option value="SAFE_DRY_RUN">SAFE_DRY_RUN</option>
+                        <option value="GOVERNED_HOLD_GATE">GOVERNED_HOLD_GATE</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-slate-700 mb-1">Approver Email</label>
+                      <input id="actEmail" type="email" value="jayadheep.r@diggibyte.com" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs" required />
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Justification</label>
+                    <textarea id="actJust" rows="3" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs" required></textarea>
+                  </div>
+                  <button type="submit" id="actSubmitBtn" class="w-full py-2.5 px-4 rounded-xl bg-[#0D1526] hover:bg-[#1A325D] text-white text-xs font-semibold transition">
+                    Approve &amp; Log Safe Action
+                  </button>
+                </form>
+              </div>
+            </div>
+
+            <!-- Quarantined Evidence for Selected Incident -->
+            <div class="card-elevated overflow-hidden">
+              <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="text-sm font-semibold text-slate-900">Sample quarantined raw records for this incident</h3>
+                <span id="incQuarCount" class="text-xs text-slate-500"></span>
+              </div>
+              <div class="overflow-x-auto max-h-[300px]">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-slate-50 text-slate-500 uppercase text-[10.5px] sticky top-0">
+                    <tr>
+                      <th class="px-4 py-2.5">Record Key</th>
+                      <th class="px-4 py-2.5">Partner</th>
+                      <th class="px-4 py-2.5">Primary Rule Failed</th>
+                      <th class="px-4 py-2.5 text-right">USD at Risk</th>
+                      <th class="px-4 py-2.5">Rescued Schema / Source</th>
+                    </tr>
+                  </thead>
+                  <tbody id="incQuarTable" class="divide-y divide-slate-100 tabular"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: QUARANTINE & DQ -->
+      <section id="view-quarantine" class="hidden space-y-5">
+        <div class="card-elevated p-5 flex flex-wrap items-end gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Batch Date</label>
+            <select id="qDateFilter" class="rounded-lg border border-slate-200 px-3 py-2 text-xs bg-white min-w-[140px]">
+              <option value="">All Dates</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Feed</label>
+            <select id="qFeedFilter" class="rounded-lg border border-slate-200 px-3 py-2 text-xs bg-white min-w-[170px]">
+              <option value="">All Feeds</option>
+              <option value="booking_events">booking_events</option>
+              <option value="partner_settlements">partner_settlements</option>
+            </select>
+          </div>
+          <button onclick="loadQuarantineView()" class="px-4 py-2 rounded-lg bg-[#0D1526] text-white text-xs font-semibold hover:bg-[#1A325D]">Apply Filters</button>
+          <span id="quarTotalNote" class="ml-auto text-xs text-slate-500"></span>
+        </div>
+
+        <div class="card-elevated overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[10.5px] border-b border-slate-200/70">
+                <tr>
+                  <th class="px-4 py-3">Batch Date</th>
+                  <th class="px-4 py-3">Feed</th>
+                  <th class="px-4 py-3">Partner</th>
+                  <th class="px-4 py-3">Record Key</th>
+                  <th class="px-4 py-3">Rule Failed</th>
+                  <th class="px-4 py-3 text-right">USD Risk</th>
+                  <th class="px-4 py-3">Rescued Data / Evidence</th>
+                </tr>
+              </thead>
+              <tbody id="quarTableBody" class="divide-y divide-slate-100 tabular"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: MLFLOW 3 & FORECASTS -->
+      <section id="view-mlflow" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5" id="modelCardsWrap"></div>
+
+        <div class="card-elevated p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-base font-semibold text-slate-900">Anomaly risk score timeline (0–100)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Baseline (LOW &lt; 25) vs High/Critical fault threshold (60) scored by UC @prod model</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-md border border-slate-200 text-[10px] font-semibold tracking-wider uppercase text-slate-600">UC MODEL REGISTRY</span>
+          </div>
+          <div class="h-[310px] relative">
+            <canvas id="riskTimelineChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: END-TO-END RECORD TRACEABILITY -->
+      <section id="view-traceability" class="hidden space-y-5">
+        <div class="card-elevated p-5 grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
+          <div class="md:col-span-2">
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Booking or Settlement ID</label>
+            <input id="trSearch" type="text" placeholder="e.g. BKG-20261218 or STL-" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Partner</label>
+            <select id="trPartner" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs bg-white">
+              <option value="ALL">ALL</option>
+              <option value="AIR-INDIGO">AIR-INDIGO</option>
+              <option value="AIR-EMIRATES">AIR-EMIRATES</option>
+              <option value="AIR-LUFTHANSA">AIR-LUFTHANSA</option>
+              <option value="HTL-MARRIOTT">HTL-MARRIOTT</option>
+              <option value="HTL-ACCOR">HTL-ACCOR</option>
+              <option value="HTL-TAJ">HTL-TAJ</option>
+              <option value="CRZ-ROYAL">CRZ-ROYAL</option>
+              <option value="CAR-HERTZ">CAR-HERTZ</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Reconciliation</label>
+            <select id="trStatus" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs bg-white">
+              <option value="ALL">ALL</option>
+              <option value="MATCHED">MATCHED</option>
+              <option value="AMOUNT_MISMATCH">AMOUNT_MISMATCH</option>
+              <option value="UNSETTLED_TIMING_LAG">UNSETTLED_TIMING_LAG</option>
+              <option value="CANCELLED_NO_SETTLEMENT">CANCELLED_NO_SETTLEMENT</option>
+            </select>
+          </div>
+          <button onclick="loadTraceabilityView()" class="py-2 px-4 rounded-lg bg-[#0D1526] text-white text-xs font-semibold hover:bg-[#1A325D]">
+            Trace Lineage
+          </button>
+        </div>
+
+        <div class="card-elevated overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-slate-900">Bronze Source → Silver Dedup → Gold Settlement Lineage</h2>
+            <span id="traceCountLabel" class="text-xs text-slate-500"></span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[10.5px] border-b border-slate-200/70">
+                <tr>
+                  <th class="px-4 py-3">Booking ID</th>
+                  <th class="px-4 py-3">Date</th>
+                  <th class="px-4 py-3">Partner</th>
+                  <th class="px-4 py-3">Route</th>
+                  <th class="px-4 py-3 text-right">Booked ($)</th>
+                  <th class="px-4 py-3">Settlement ID</th>
+                  <th class="px-4 py-3">Recon Status</th>
+                  <th class="px-4 py-3">Bronze File &amp; Hash</th>
+                </tr>
+              </thead>
+              <tbody id="traceTableBody" class="divide-y divide-slate-100 tabular"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: AUDIT & GENIE -->
+      <section id="view-governance" class="hidden space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" id="workspaceLinksGrid"></div>
+
+        <div class="card-elevated overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-100">
+            <h2 class="text-base font-semibold text-slate-900">Immutable Operator Action Audit Log (<code class="text-xs bg-slate-100 px-1.5 py-0.5 rounded">ops.triage_actions_audit</code>)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Every safe action approved by engineers is appended permanently in Unity Catalog</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[10.5px] border-b border-slate-200/70">
+                <tr>
+                  <th class="px-4 py-3">Action ID</th>
+                  <th class="px-4 py-3">Incident</th>
+                  <th class="px-4 py-3">Batch</th>
+                  <th class="px-4 py-3">Action Type</th>
+                  <th class="px-4 py-3">Safeguard</th>
+                  <th class="px-4 py-3">Approved By</th>
+                  <th class="px-4 py-3">Justification</th>
+                  <th class="px-4 py-3">Timestamp</th>
+                </tr>
+              </thead>
+              <tbody id="auditTableBody" class="divide-y divide-slate-100 tabular"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+<script>
+const STATE = {
+  activeTab: 'pulse',
+  pulseFeed: 'ALL',
+  overview: null,
+  incidents: [],
+  selectedIncidentId: null,
+  charts: {},
+};
+
+const TAB_TITLES = {
+  pulse: 'Executive pulse',
+  triage: 'Incident triage & AI',
+  quarantine: 'Quarantine & DQ',
+  mlflow: 'MLflow 3 & forecasts',
+  traceability: 'Record traceability',
+  governance: 'Audit & Genie',
+};
+
+function fmtNum(n) { return Number(n || 0).toLocaleString('en-US'); }
+function fmtUsd(n) { return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function showToast(msg, ok = true) {
+  const el = document.getElementById('toastBanner');
+  el.className = `mx-7 mt-4 px-4 py-3 rounded-xl border text-xs font-medium flex items-center justify-between ${
+    ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'
+  }`;
+  el.innerHTML = `<span>${esc(msg)}</span><button onclick="this.parentElement.classList.add('hidden')" class="ml-4 font-bold">✕</button>`;
+  el.classList.remove('hidden');
+}
+
+function switchTab(tab) {
+  STATE.activeTab = tab;
+  document.getElementById('pageTitle').textContent = TAB_TITLES[tab] || 'Travel Guard';
+  document.querySelectorAll('#sidebarNav button').forEach(b => {
+    b.classList.toggle('nav-active', b.dataset.tab === tab);
+    if (b.dataset.tab !== tab) b.classList.add('text-slate-300');
+    else b.classList.remove('text-slate-300');
+  });
+  Object.keys(TAB_TITLES).forEach(k => {
+    const sec = document.getElementById(`view-${k}`);
+    if (sec) sec.classList.toggle('hidden', k !== tab);
+  });
+  if (tab === 'triage') renderTriageView();
+  if (tab === 'quarantine') loadQuarantineView();
+  if (tab === 'mlflow') loadMlflowView();
+  if (tab === 'traceability') loadTraceabilityView();
+  if (tab === 'governance') loadGovernanceView();
+}
+
+function jumpToIncident(batchDate, feedName) {
+  const found = STATE.incidents.find(i => i.batch_date === batchDate && i.feed_name === feedName);
+  if (found) STATE.selectedIncidentId = found.incident_id;
+  switchTab('triage');
+}
+
+async function fetchJson(url, opts) {
+  const r = await fetch(url, opts);
+  if (!r.ok) {
+    const txt = await r.text();
+    throw new Error(txt || `HTTP ${r.status}`);
+  }
+  return r.json();
+}
+
+async function loadOverview() {
+  const data = await fetchJson('/api/overview');
+  STATE.overview = data;
+  STATE.incidents = data.incidents || [];
+  if (!STATE.selectedIncidentId && STATE.incidents.length) {
+    STATE.selectedIncidentId = STATE.incidents[0].incident_id;
+  }
+  document.getElementById('loadingBox').classList.add('hidden');
+  renderPulseView();
+  if (data.links && data.links.genie) {
+    document.getElementById('headerGenieLink').href = data.links.genie;
+  }
+  const openCnt = data.kpis.open_incidents || 0;
+  const badge = document.getElementById('navOpenBadge');
+  if (openCnt > 0) {
+    badge.textContent = openCnt;
+    badge.classList.remove('hidden');
+  } else {
+    badge.classList.add('hidden');
+  }
+  populateDateDropdown();
+  if (STATE.activeTab === 'triage') renderTriageView();
+}
+
+function populateDateDropdown() {
+  const sel = document.getElementById('qDateFilter');
+  const existing = sel.value;
+  const dates = [...new Set((STATE.overview?.batch_health || []).map(x => x.batch_date))].sort().reverse();
+  sel.innerHTML = '<option value="">All Dates</option>' + dates.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+  if (existing) sel.value = existing;
+}
+
+function renderPulseView() {
+  const d = STATE.overview;
+  if (!d) return;
+  document.getElementById('view-pulse').classList.remove('hidden');
+
+  const k = d.kpis;
+  document.getElementById('kpiPassRate').textContent = `${k.dq_pass_rate_pct.toFixed(2)}%`;
+  document.getElementById('kpiPassSub').textContent = `Across ${fmtNum(k.total_raw_rows)} ingested rows · ${k.total_batches} batches`;
+  document.getElementById('kpiQuarCount').textContent = fmtNum(k.quarantined_records);
+  document.getElementById('kpiQuarSub').textContent = `${k.hold_batches} batch(es) isolated with zero silent loss`;
+  document.getElementById('kpiRiskUsd').textContent = fmtUsd(k.revenue_at_risk_usd);
+  document.getElementById('kpiRiskSub').textContent = `Protected before Gold publish`;
+  document.getElementById('kpiIncidents').textContent = `${k.open_incidents} Open / ${k.total_incidents}`;
+  document.getElementById('kpiIncSub').textContent = `Peak ML score ${k.peak_anomaly_score.toFixed(1)}/100 · UC Traced`;
+
+  const briefingIcons = {
+    alert: '<svg class="w-4 h-4 text-[#E4C275]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>',
+    shield: '<svg class="w-4 h-4 text-[#E4C275]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+    clock: '<svg class="w-4 h-4 text-[#E4C275]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  };
+
+  document.getElementById('briefingList').innerHTML = (d.briefings || []).map(b => `
+    <div class="rounded-xl bg-[#F8FAFC] border border-[#E7EDF5] p-4 flex items-start gap-3.5">
+      <div class="w-9 h-9 rounded-xl bg-[#0D1526] flex items-center justify-center shrink-0 mt-0.5">
+        ${briefingIcons[b.icon] || briefingIcons.alert}
+      </div>
+      <div>
+        <div class="text-[13px] font-semibold text-slate-900 leading-snug">${esc(b.title)}</div>
+        <div class="text-xs text-slate-500 mt-1 leading-relaxed">${esc(b.detail)}</div>
+      </div>
+    </div>
+  `).join('');
+
+  renderPulseChart();
+
+  const tbody = document.getElementById('pulseTrustTable');
+  tbody.innerHTML = (d.batch_health || []).slice(0, 14).map(r => {
+    const isHold = r.trust_status === 'HOLD';
+    const badge = isHold
+      ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">HOLD</span>'
+      : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">TRUSTED</span>';
+    const btn = isHold
+      ? `<button onclick="jumpToIncident('${esc(r.batch_date)}','${esc(r.feed_name)}')" class="text-xs font-semibold text-blue-600 hover:underline">Triage →</button>`
+      : '<span class="text-slate-400">—</span>';
+    return `
+      <tr class="hover:bg-slate-50/80">
+        <td class="px-5 py-3 font-medium text-slate-900">${esc(r.batch_date)}</td>
+        <td class="px-4 py-3 text-slate-600">${esc(r.feed_name)}</td>
+        <td class="px-4 py-3">${badge}</td>
+        <td class="px-4 py-3 text-right">${fmtNum(r.raw_row_count)}</td>
+        <td class="px-4 py-3 text-right ${r.quarantined_row_count > 0 ? 'font-semibold text-rose-600' : 'text-slate-500'}">${fmtNum(r.quarantined_row_count)}</td>
+        <td class="px-4 py-3 text-right ${r.quarantined_amount_usd > 0 ? 'font-semibold text-rose-600' : 'text-slate-500'}">${fmtUsd(r.quarantined_amount_usd)}</td>
+        <td class="px-4 py-3 text-right ${r.freshness_breach_flag ? 'font-semibold text-amber-600' : 'text-slate-500'}">${r.max_freshness_lag_min.toFixed(0)}m</td>
+        <td class="px-4 py-3 text-right font-semibold ${r.anomaly_score >= 60 ? 'text-rose-600' : 'text-slate-700'}">${r.anomaly_score.toFixed(1)}</td>
+        <td class="px-4 py-3 text-slate-600">${esc(r.anomaly_pattern)}</td>
+        <td class="px-5 py-3 text-right">${btn}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function renderPulseChart() {
+  const forecasts = STATE.overview?.forecasts || [];
+  const filtered = STATE.pulseFeed === 'ALL' ? forecasts : forecasts.filter(f => f.feed_name === STATE.pulseFeed);
+
+  const byDate = {};
+  for (const row of filtered) {
+    if (!byDate[row.batch_date]) byDate[row.batch_date] = { actual: 0, hasActual: false, pred: 0, upper: 0 };
+    if (!row.is_future_forecast) {
+      byDate[row.batch_date].actual += Number(row.actual_row_count || 0);
+      byDate[row.batch_date].hasActual = true;
+    }
+    byDate[row.batch_date].pred += Number(row.predicted_row_count || 0);
+    byDate[row.batch_date].upper += Number(row.predicted_upper_bound || 0);
+  }
+  const labels = Object.keys(byDate).sort();
+  const actualData = labels.map(d => byDate[d].hasActual ? Math.round(byDate[d].actual) : null);
+  const predData = labels.map(d => Math.round(byDate[d].pred));
+  const upperData = labels.map(d => Math.round(byDate[d].upper));
+
+  const ctx = document.getElementById('pulseChart').getContext('2d');
+  if (STATE.charts.pulse) STATE.charts.pulse.destroy();
+
+  const grad = ctx.createLinearGradient(0, 0, 0, 290);
+  grad.addColorStop(0, 'rgba(37, 99, 235, 0.22)');
+  grad.addColorStop(1, 'rgba(37, 99, 235, 0.01)');
+
+  STATE.charts.pulse = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Actual Volume (rows)',
+          data: actualData,
+          borderColor: '#2563EB',
+          backgroundColor: grad,
+          borderWidth: 2.5,
+          pointRadius: 3.5,
+          pointBackgroundColor: '#2563EB',
+          fill: true,
+          tension: 0.28,
+        },
+        {
+          label: 'Huber Forecast (baseline)',
+          data: predData,
+          borderColor: '#C89B3C',
+          borderWidth: 2,
+          borderDash: [5, 4],
+          pointRadius: 2,
+          fill: false,
+          tension: 0.28,
+        },
+        {
+          label: 'Upper Surge Bound',
+          data: upperData,
+          borderColor: 'rgba(220, 38, 38, 0.55)',
+          borderWidth: 1.5,
+          borderDash: [2, 3],
+          pointRadius: 0,
+          fill: false,
+          tension: 0.28,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } },
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 11 }, color: '#64748B' } },
+        y: { grid: { color: '#F1F5F9' }, ticks: { font: { size: 11 }, color: '#64748B' } }
+      }
+    }
+  });
+}
+
+async function renderTriageView() {
+  const incidents = STATE.incidents || [];
+  document.getElementById('incidentCountLabel').textContent = `${incidents.length} total`;
+  const listEl = document.getElementById('incidentList');
+
+  if (!incidents.length) {
+    listEl.innerHTML = '<div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">All ingested batches are clean — 0 flagged incidents.</div>';
+    document.getElementById('incidentDetailWrap').classList.add('hidden');
+    return;
+  }
+
+  document.getElementById('incidentDetailWrap').classList.remove('hidden');
+  if (!STATE.selectedIncidentId || !incidents.some(i => i.incident_id === STATE.selectedIncidentId)) {
+    STATE.selectedIncidentId = incidents[0].incident_id;
+  }
+
+  listEl.innerHTML = incidents.map(i => {
+    const active = i.incident_id === STATE.selectedIncidentId;
+    const stColor = i.incident_status === 'OPEN'
+      ? 'bg-rose-50 text-rose-700 border-rose-200'
+      : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    return `
+      <button onclick="STATE.selectedIncidentId='${esc(i.incident_id)}'; renderTriageView();"
+        class="w-full text-left p-3.5 rounded-xl border transition ${active ? 'border-blue-500 bg-blue-50/40 shadow-sm' : 'border-slate-200 bg-white hover:bg-slate-50'}">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-900 truncate">${esc(i.batch_date)} · ${esc(i.feed_name)}</span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${stColor}">${esc(i.incident_status)}</span>
+        </div>
+        <div class="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
+          <span>${esc(i.anomaly_pattern)}</span>
+          <span class="font-semibold text-slate-800 tabular">${Number(i.anomaly_score).toFixed(1)}/100</span>
+        </div>
+      </button>
+    `;
+  }).join('');
+
+  const inc = incidents.find(i => i.incident_id === STATE.selectedIncidentId);
+  const traceBtn = inc.mlflow_trace_url
+    ? `<a href="${esc(inc.mlflow_trace_url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-blue-600">Open MLflow 3 LLM Trace ↗</a>`
+    : '';
+
+  document.getElementById('incidentEvidenceCard').innerHTML = `
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-[#A88232]">${esc(inc.incident_id)}</div>
+        <h2 class="text-lg font-bold text-slate-900 mt-0.5">${esc(inc.feed_name)} · ${esc(inc.batch_date)}</h2>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">${esc(inc.severity)} · ${Number(inc.anomaly_score).toFixed(1)}</span>
+        ${traceBtn}
+      </div>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4 text-xs">
+      <div class="rounded-xl bg-[#F8FAFC] border border-slate-200/80 p-3.5">
+        <div class="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 mb-1">AI Evidence Summary (${esc(inc.ai_model_used)})</div>
+        <p class="text-slate-700 leading-relaxed">${esc(inc.ai_evidence_summary)}</p>
+      </div>
+      <div class="rounded-xl bg-[#FFFDF8] border border-[#EFE2C4] p-3.5">
+        <div class="text-[10.5px] font-semibold uppercase tracking-wider text-[#A88232] mb-1">Recommended Next Safe Action (${esc(inc.root_cause_category)})</div>
+        <p class="text-slate-800 leading-relaxed">${esc(inc.recommended_next_action)}</p>
+      </div>
+    </div>
+    <div class="mt-3 flex flex-wrap gap-4 text-xs text-slate-600">
+      <span>Owner: <strong class="text-slate-800">${esc(inc.owner_team)}</strong></span>
+      <span>Quarantined: <strong class="text-rose-600">${fmtNum(inc.quarantined_row_count)} rows</strong> (${fmtUsd(inc.quarantined_amount_usd)})</span>
+      <span>Signals: <code class="bg-slate-100 px-1.5 py-0.5 rounded text-[11px]">${esc(inc.top_contributing_signals)}</code></span>
+    </div>
+  `;
+
+  document.getElementById('actJust').value =
+    `Reviewed AI evidence and ML signals for ${inc.incident_id}; approving controlled safe triage step.`;
+
+  // Render 7-feature bar chart
+  const h = (STATE.overview?.batch_health || []).find(x => x.batch_date === inc.batch_date && x.feed_name === inc.feed_name);
+  const feats = h?.feature_breakdown || [];
+  const fCtx = document.getElementById('featureChart').getContext('2d');
+  if (STATE.charts.feature) STATE.charts.feature.destroy();
+  STATE.charts.feature = new Chart(fCtx, {
+    type: 'bar',
+    data: {
+      labels: feats.map(f => f.label),
+      datasets: [{
+        label: 'Signal Magnitude',
+        data: feats.map(f => Number(f.value.toFixed(2))),
+        backgroundColor: feats.map(f => Math.abs(f.value) >= 2.5 ? '#D9534F' : '#2563EB'),
+        borderRadius: 6,
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: '#F1F5F9' }, ticks: { font: { size: 11 } } },
+        y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+      }
+    }
+  });
+
+  // Load quarantine sample for this incident
+  try {
+    const qRes = await fetchJson(`/api/quarantine?batch_date=${encodeURIComponent(inc.batch_date)}&feed_name=${encodeURIComponent(inc.feed_name)}&limit=40`);
+    document.getElementById('incQuarCount').textContent = `${qRes.count} sample rows shown`;
+    document.getElementById('incQuarTable').innerHTML = qRes.rows.length
+      ? qRes.rows.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-2 font-medium text-slate-900">${esc(r.record_key)}</td>
+          <td class="px-4 py-2 text-slate-700">${esc(r.partner_code)}</td>
+          <td class="px-4 py-2"><span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 text-[11px] font-medium">${esc(r.primary_rule_failed)}</span></td>
+          <td class="px-4 py-2 text-right font-medium">${fmtUsd(r.amount_usd_at_risk)}</td>
+          <td class="px-4 py-2 text-slate-600 max-w-[320px] truncate">${esc(r.rescued_data || r._source_file)}</td>
+        </tr>`).join('')
+      : '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">0 rows in quarantine_records for this batch (pure freshness/latency breach).</td></tr>';
+  } catch (e) {
+    document.getElementById('incQuarTable').innerHTML = `<tr><td colspan="5" class="px-4 py-4 text-rose-600">${esc(e.message)}</td></tr>`;
+  }
+}
+
+async function loadQuarantineView() {
+  const dt = document.getElementById('qDateFilter').value;
+  const fd = document.getElementById('qFeedFilter').value;
+  const params = new URLSearchParams({ limit: '150' });
+  if (dt) params.set('batch_date', dt);
+  if (fd) params.set('feed_name', fd);
+  const res = await fetchJson(`/api/quarantine?${params.toString()}`);
+  document.getElementById('quarTotalNote').textContent = `Showing ${res.count} quarantined records (zero silent data loss)`;
+  document.getElementById('quarTableBody').innerHTML = res.rows.length
+    ? res.rows.map(r => `
+      <tr class="hover:bg-slate-50">
+        <td class="px-4 py-2.5 font-medium">${esc(r.batch_date)}</td>
+        <td class="px-4 py-2.5 text-slate-600">${esc(r.feed_name)}</td>
+        <td class="px-4 py-2.5 font-medium">${esc(r.partner_code)}</td>
+        <td class="px-4 py-2.5 text-slate-800">${esc(r.record_key)}</td>
+        <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 text-[11px] font-medium">${esc(r.primary_rule_failed)}</span></td>
+        <td class="px-4 py-2.5 text-right font-medium">${fmtUsd(r.amount_usd_at_risk)}</td>
+        <td class="px-4 py-2.5 text-slate-600 max-w-[360px] truncate" title="${esc(r.rescued_data || r._source_file)}">${esc(r.rescued_data || r._source_file)}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">No quarantined records match the selected filters.</td></tr>';
+}
+
+async function loadMlflowView() {
+  const gov = await fetchJson('/api/governance');
+  document.getElementById('modelCardsWrap').innerHTML = (gov.models || []).map(m => `
+    <div class="card-elevated p-5 space-y-3">
+      <div class="flex items-start justify-between">
+        <div>
+          <div class="text-[10.5px] font-semibold uppercase tracking-wider text-[#A88232]">UC @PROD VALIDATED · ${esc(m.feed_name)}</div>
+          <h3 class="text-base font-bold text-slate-900 mt-0.5">Detector ${esc(m.detector_model_version)} &amp; Forecaster ${esc(m.forecaster_model_version)}</h3>
+        </div>
+        ${m.mlflow_trace_url ? `<a href="${esc(m.mlflow_trace_url)}" target="_blank" rel="noopener" class="text-xs font-semibold text-blue-600 hover:underline">View Trace ↗</a>` : ''}
+      </div>
+      <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5 text-center">
+        <div class="bg-slate-50 rounded-xl p-2.5"><div class="text-[10px] text-slate-500">Precision</div><div class="text-sm font-bold text-slate-900 tabular">${Number(m.precision_score).toFixed(2)}</div></div>
+        <div class="bg-slate-50 rounded-xl p-2.5"><div class="text-[10px] text-slate-500">Recall</div><div class="text-sm font-bold text-slate-900 tabular">${Number(m.recall_score).toFixed(2)}</div></div>
+        <div class="bg-slate-50 rounded-xl p-2.5"><div class="text-[10px] text-slate-500">F1 Score</div><div class="text-sm font-bold text-emerald-700 tabular">${Number(m.f1_score).toFixed(2)}</div></div>
+        <div class="bg-slate-50 rounded-xl p-2.5"><div class="text-[10px] text-slate-500">FPR</div><div class="text-sm font-bold text-slate-900 tabular">${Number(m.false_positive_rate).toFixed(2)}</div></div>
+        <div class="bg-slate-50 rounded-xl p-2.5"><div class="text-[10px] text-slate-500">MAE</div><div class="text-sm font-bold text-slate-900 tabular">${Number(m.forecast_mae_rows).toFixed(1)}</div></div>
+        <div class="bg-slate-50 rounded-xl p-2.5"><div class="text-[10px] text-slate-500">MAPE</div><div class="text-sm font-bold text-blue-700 tabular">${Number(m.forecast_mape_pct).toFixed(2)}%</div></div>
+      </div>
+      <div class="text-[11px] text-slate-500 truncate">Run: <code>${esc(m.mlflow_run_id)}</code></div>
+    </div>
+  `).join('');
+
+  const health = (STATE.overview?.batch_health || []).slice().sort((a,b) => a.batch_date.localeCompare(b.batch_date));
+  const dates = [...new Set(health.map(h => h.batch_date))];
+  const series = (feed) => dates.map(d => {
+    const row = health.find(x => x.batch_date === d && x.feed_name === feed);
+    return row ? row.anomaly_score : null;
+  });
+
+  const ctx = document.getElementById('riskTimelineChart').getContext('2d');
+  if (STATE.charts.risk) STATE.charts.risk.destroy();
+  STATE.charts.risk = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: dates,
+      datasets: [
+        { label: 'booking_events', data: series('booking_events'), borderColor: '#2563EB', borderWidth: 2.5, tension: 0.25, pointRadius: 4 },
+        { label: 'partner_settlements', data: series('partner_settlements'), borderColor: '#7C3AED', borderWidth: 2.5, tension: 0.25, pointRadius: 4 },
+        { label: 'High Risk Threshold (60)', data: dates.map(() => 60), borderColor: '#DC2626', borderWidth: 1.5, borderDash: [5, 5], pointRadius: 0 },
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom' } },
+      scales: { y: { min: 0, max: 105, grid: { color: '#F1F5F9' } }, x: { grid: { display: false } } }
+    }
+  });
+}
+
+async function loadTraceabilityView() {
+  const params = new URLSearchParams({
+    q: document.getElementById('trSearch').value,
+    partner_code: document.getElementById('trPartner').value,
+    reconciliation_status: document.getElementById('trStatus').value,
+    limit: '100',
+  });
+  const res = await fetchJson(`/api/traceability?${params.toString()}`);
+  document.getElementById('traceCountLabel').textContent = `${res.count} matching records`;
+  document.getElementById('traceTableBody').innerHTML = res.rows.map(r => {
+    const ok = r.reconciliation_status === 'MATCHED';
+    const pill = ok
+      ? '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10.5px] font-semibold">MATCHED</span>'
+      : `<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 text-[10.5px] font-semibold">${esc(r.reconciliation_status)}</span>`;
+    return `
+      <tr class="hover:bg-slate-50">
+        <td class="px-4 py-2.5 font-semibold text-slate-900">${esc(r.booking_id)}</td>
+        <td class="px-4 py-2.5 text-slate-600">${esc(r.batch_date)}</td>
+        <td class="px-4 py-2.5 text-slate-700">${esc(r.partner_code)}</td>
+        <td class="px-4 py-2.5 text-slate-600">${esc(r.origin_code)} → ${esc(r.destination_code)}</td>
+        <td class="px-4 py-2.5 text-right font-medium">${fmtUsd(r.booking_gross_usd)}</td>
+        <td class="px-4 py-2.5 text-slate-700">${esc(r.settlement_id || 'PENDING')}</td>
+        <td class="px-4 py-2.5">${pill}</td>
+        <td class="px-4 py-2.5 text-slate-500 max-w-[260px] truncate" title="${esc(r.booking_source_file)} · ${esc(r.booking_record_hash)}">${esc(r.booking_source_file.split('/').pop())} · ${esc((r.booking_record_hash || '').slice(0,10))}</td>
+      </tr>`;
+  }).join('');
+}
+
+async function loadGovernanceView() {
+  const gov = await fetchJson('/api/governance');
+  const l = gov.links || {};
+  const cards = [
+    { title: 'Dashboard 1: Travel Revenue', sub: 'Executive bookings, destinations & partner reconciliation', url: l.dashboard_revenue, tag: 'AI/BI Lakeview' },
+    { title: 'Dashboard 2: DQ & Anomaly Ops', sub: 'Pipeline trust gate, ML scores, quarantine & triage', url: l.dashboard_dq, tag: 'AI/BI Lakeview' },
+    { title: 'Genie Agent (NL SQL)', sub: 'Natural-language Q&A across 11 Gold & Ops tables', url: l.genie, tag: 'Genie Space' },
+    { title: 'MLflow 3 Experiment & Traces', sub: 'Nested runs, datasets, @prod models & UC OTel spans', url: l.mlflow_experiment, tag: 'MLflow 3.18' },
+  ];
+  document.getElementById('workspaceLinksGrid').innerHTML = cards.map(c => `
+    <a href="${esc(c.url)}" target="_blank" rel="noopener" class="card-elevated p-4 hover:border-blue-400 transition block">
+      <div class="text-[10px] font-semibold uppercase tracking-wider text-[#A88232]">${esc(c.tag)}</div>
+      <div class="text-sm font-bold text-slate-900 mt-1 flex items-center justify-between">${esc(c.title)} <span>↗</span></div>
+      <p class="text-xs text-slate-500 mt-1">${esc(c.sub)}</p>
+    </a>
+  `).join('');
+
+  document.getElementById('auditTableBody').innerHTML = gov.actions.length
+    ? gov.actions.map(a => `
+      <tr class="hover:bg-slate-50">
+        <td class="px-4 py-2.5 font-semibold text-slate-900">${esc(a.action_id)}</td>
+        <td class="px-4 py-2.5 text-slate-700">${esc(a.incident_id)}</td>
+        <td class="px-4 py-2.5 text-slate-600">${esc(a.batch_date)}</td>
+        <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[10.5px] font-semibold">${esc(a.action_type)}</span></td>
+        <td class="px-4 py-2.5 text-slate-600">${esc(a.execution_mode)}</td>
+        <td class="px-4 py-2.5 text-slate-700">${esc(a.actor_email)}</td>
+        <td class="px-4 py-2.5 text-slate-600 max-w-[280px] truncate" title="${esc(a.justification)}">${esc(a.justification)}</td>
+        <td class="px-4 py-2.5 text-slate-500">${esc(a.created_at)}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">No safe approval actions logged yet.</td></tr>';
+}
+
+// Event Wiring
+document.querySelectorAll('#sidebarNav button').forEach(btn => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
+document.querySelectorAll('#pulseFeedSwitch button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    STATE.pulseFeed = btn.dataset.feed;
+    document.querySelectorAll('#pulseFeedSwitch button').forEach(b => {
+      b.className = b.dataset.feed === STATE.pulseFeed
+        ? 'px-2.5 py-1 rounded-md bg-white shadow-sm text-slate-900'
+        : 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900';
+    });
+    renderPulseChart();
+  });
+});
+
+document.getElementById('refreshBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('refreshBtn');
+  btn.classList.add('spinning');
+  try {
+    await fetchJson('/api/refresh', { method: 'POST' });
+    await loadOverview();
+    showToast('Refreshed live telemetry from Unity Catalog SQL Warehouse.');
+  } catch (e) {
+    showToast(`Refresh failed: ${e.message}`, false);
+  } finally {
+    btn.classList.remove('spinning');
+  }
+});
+
+document.getElementById('safeActionForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const inc = (STATE.incidents || []).find(i => i.incident_id === STATE.selectedIncidentId);
+  if (!inc) return;
+  const submitBtn = document.getElementById('actSubmitBtn');
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Recording to Unity Catalog...';
+  try {
+    const res = await fetchJson('/api/actions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        incident_id: inc.incident_id,
+        batch_date: inc.batch_date,
+        feed_name: inc.feed_name,
+        action_type: document.getElementById('actType').value,
+        execution_mode: document.getElementById('actMode').value,
+        actor_email: document.getElementById('actEmail').value,
+        justification: document.getElementById('actJust').value,
+        affected_records: Number(inc.quarantined_row_count || 0),
+      }),
+    });
+    showToast(`Audit Action ${res.action_id} recorded (${res.action_status}). Incident status -> ${res.incident_status}.`);
+    await loadOverview();
+  } catch (e) {
+    showToast(`Approval failed: ${e.message}`, false);
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Approve & Log Safe Action';
+  }
+});
+
+loadOverview().catch(err => {
+  document.getElementById('loadingBox').innerHTML = `<div class="text-rose-600 font-medium">Error loading Databricks SQL telemetry: ${esc(err.message)}</div>`;
+});
+</script>
+</body>
+</html>

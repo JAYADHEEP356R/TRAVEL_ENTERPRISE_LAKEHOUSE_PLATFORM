@@ -1,0 +1,11 @@
+.venv/
+.pytest_cache/
+__pycache__/
+*.pyc
+.databricks/
+*.egg-info/
+dist/
+build/
+.env
+data/*
+!data/sample/

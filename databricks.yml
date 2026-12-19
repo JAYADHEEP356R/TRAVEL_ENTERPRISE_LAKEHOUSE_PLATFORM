@@ -1,0 +1,27 @@
+bundle:
+  name: de057-data-anomaly-triage-travel
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Target Unity Catalog for DE-057
+    default: jayadheep_r
+  warehouse_id:
+    description: SQL Warehouse ID for jayadheep_r
+    default: 669a4420d259b98d
+  alert_email:
+    description: Email recipient for Data Quality & Pipeline Failure alerts
+    default: jayadheep.r@diggibyte.com
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      profile: ai-day-hackathon
+    variables:
+      catalog: jayadheep_r
+      warehouse_id: 669a4420d259b98d
+      alert_email: jayadheep.r@diggibyte.com

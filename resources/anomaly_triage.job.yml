@@ -1,0 +1,64 @@
+resources:
+  jobs:
+    de057_anomaly_triage_job:
+      name: "[${bundle.target}] DE-057 MLflow 3 Train, Traced UC @prod Scoring & AI Triage"
+      performance_target: PERFORMANCE_OPTIMIZED
+      tags:
+        aidevkit_project: ai-dev-kit
+        hackathon_problem: DE-057
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: experiment_path
+          default: /Users/jayadheep.r@diggibyte.com/de057_ml/travel_anomaly_mlflow
+        - name: warehouse_id
+          default: ${var.warehouse_id}
+        - name: model
+          default: system.ai.claude-haiku-5-5
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "4"
+            dependencies:
+              - "scikit-learn==1.5.2"
+              - "mlflow[databricks]>=3.14.0,<4"
+      tasks:
+        - task_key: train_and_register_models
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/intelligence/train_models.py
+            parameters:
+              - "--catalog"
+              - "{{job.parameters.catalog}}"
+              - "--experiment-path"
+              - "{{job.parameters.experiment_path}}"
+              - "--warehouse-id"
+              - "{{job.parameters.warehouse_id}}"
+        - task_key: score_anomalies_and_forecast
+          depends_on:
+            - task_key: train_and_register_models
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/intelligence/anomaly_scorer.py
+            parameters:
+              - "--catalog"
+              - "{{job.parameters.catalog}}"
+              - "--experiment-path"
+              - "{{job.parameters.experiment_path}}"
+              - "--warehouse-id"
+              - "{{job.parameters.warehouse_id}}"
+        - task_key: ai_incident_triage
+          depends_on:
+            - task_key: score_anomalies_and_forecast
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/intelligence/ai_triage.py
+            parameters:
+              - "--catalog"
+              - "{{job.parameters.catalog}}"
+              - "--experiment-path"
+              - "{{job.parameters.experiment_path}}"
+              - "--warehouse-id"
+              - "{{job.parameters.warehouse_id}}"
+              - "--model"
+              - "{{job.parameters.model}}"

@@ -1,0 +1,31 @@
+resources:
+  pipelines:
+    de057_bronze_sdp:
+      name: "[${bundle.target}] DE-057 Bronze Ingestion SDP"
+      catalog: ${var.catalog}
+      schema: bronze
+      serverless: true
+      photon: true
+      development: true
+      continuous: false
+      channel: CURRENT
+      edition: ADVANCED
+      root_path: ../src/pipelines/bronze_sdp
+      libraries:
+        - glob:
+            include: ../src/pipelines/bronze_sdp/transformations/**
+      event_log:
+        catalog: ${var.catalog}
+        schema: ops
+        name: bronze_sdp_event_log
+      notifications:
+        - email_recipients:
+            - ${var.alert_email}
+          alerts:
+            - on-update-failure
+            - on-flow-failure
+      configuration:
+        de057.catalog: ${var.catalog}
+        de057.raw_volume_root: /Volumes/${var.catalog}/bronze/raw_landing
+        pipelines.numUpdateRetryAttempts: "0"
+        pipelines.maxFlowRetryAttempts: "0"

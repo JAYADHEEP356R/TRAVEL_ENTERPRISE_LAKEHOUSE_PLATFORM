@@ -1,0 +1,9 @@
+partner_code,partner_name,category,partner_tier,source_system,default_commission_rate,volume_weight,sla_minutes
+AIR-INDIGO,IndiGo Airlines,AIRLINE,TIER_1,PARTNER_SFTP_APAC,0.06,0.28,60
+AIR-EMIRATES,Emirates Airlines,AIRLINE,TIER_1,PARTNER_SFTP_EMEA,0.07,0.2,60
+AIR-LUFTHANSA,Lufthansa Group,AIRLINE,TIER_1,PARTNER_SFTP_EU,0.065,0.12,60
+HTL-MARRIOTT,Marriott International,HOTEL,TIER_1,PARTNER_SFTP_NA,0.12,0.16,60
+HTL-TAJ,Taj Hotels,HOTEL,TIER_2,PARTNER_SFTP_APAC,0.11,0.09,60
+HTL-ACCOR,Accor Hospitality,HOTEL,TIER_2,PARTNER_SFTP_EU,0.1,0.06,60
+CAR-HERTZ,Hertz Mobility,CAR,TIER_2,PARTNER_SFTP_NA,0.09,0.06,60
+CRZ-ROYAL,Royal Caribbean,CRUISE,TIER_2,PARTNER_SFTP_NA,0.08,0.03,60

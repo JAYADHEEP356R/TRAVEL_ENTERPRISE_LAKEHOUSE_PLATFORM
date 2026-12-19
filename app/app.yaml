@@ -1,0 +1,13 @@
+command:
+  - python
+  - run.py
+
+env:
+  - name: DATABRICKS_WAREHOUSE_ID
+    valueFrom: sql-warehouse
+  - name: CATALOG
+    value: "jayadheep_r"
+  - name: MLFLOW_EXPERIMENT_ID
+    value: "3902531701027202"
+  - name: DATABRICKS_WORKSPACE_ID
+    value: "7474644116043573"

@@ -1,0 +1,30 @@
+resources:
+  jobs:
+    de057_inject_fault_job:
+      name: "[${bundle.target}] DE-057 Inject Controlled Fault Scenarios"
+      description: >-
+        Copies staged fault scenarios from fault_scenarios/ into live raw_landing folders
+        so the Master Orchestrator automatically picks up and triages controlled defects.
+      performance_target: PERFORMANCE_OPTIMIZED
+      tags:
+        aidevkit_project: ai-dev-kit
+        hackathon_problem: DE-057
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: mode
+          default: all_4_demo
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "4"
+      tasks:
+        - task_key: inject_fault_batches
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/jobs/inject_fault_scenario.py
+            parameters:
+              - "--catalog"
+              - "{{job.parameters.catalog}}"
+              - "--mode"
+              - "{{job.parameters.mode}}"

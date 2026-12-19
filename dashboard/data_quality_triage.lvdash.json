@@ -1,0 +1,946 @@
+{
+  "datasets": [
+    {
+      "name": "ds_dq_health",
+      "displayName": "Pipeline DQ & Anomaly Health",
+      "queryLines": [
+        "SELECT CAST(d.batch_date AS DATE) AS batch_date, d.feed_name,\n",
+        "       d.raw_row_count, d.clean_row_count, d.quarantined_row_count,\n",
+        "       d.quarantined_amount_usd, d.duplicate_row_count, d.duplicate_rate_pct,\n",
+        "       d.null_critical_count, d.null_rate_pct, d.rescued_schema_drift_count,\n",
+        "       d.late_arrival_count, d.avg_amount_usd, d.max_freshness_lag_min,\n",
+        "       d.freshness_sla_minutes, d.freshness_breach_flag,\n",
+        "       d.dq_pass_rate_pct, d.dq_status,\n",
+        "       CASE WHEN d.dq_status = 'PASS' AND d.quarantined_row_count = 0 AND d.freshness_breach_flag = false THEN 'TRUSTED' ELSE 'HOLD' END AS trust_status,\n",
+        "       COALESCE(a.anomaly_score, 0.0) AS anomaly_score,\n",
+        "       COALESCE(a.risk_level, 'LOW') AS risk_level,\n",
+        "       COALESCE(a.is_anomaly, false) AS is_anomaly,\n",
+        "       COALESCE(a.anomaly_pattern, 'NORMAL_BASELINE') AS anomaly_pattern,\n",
+        "       COALESCE(a.volume_robust_z, 0.0) AS volume_robust_z,\n",
+        "       COALESCE(a.amount_mean_robust_z, 0.0) AS amount_mean_robust_z,\n",
+        "       COALESCE(a.predicted_row_count, d.raw_row_count) AS predicted_row_count,\n",
+        "       COALESCE(a.surge_band_breach, false) AS surge_band_breach,\n",
+        "       COALESCE(a.top_contributing_signals, 'baseline') AS top_contributing_signals,\n",
+        "       d.owner_team, d.downstream_gold_tables\n",
+        "FROM batch_dq_metrics d\n",
+        "LEFT JOIN anomaly_scores a\n",
+        "  ON d.batch_date = a.batch_date AND d.feed_name = a.feed_name\n",
+        "ORDER BY batch_date, d.feed_name"
+      ],
+      "columns": [
+        {
+          "displayName": "DQ Pass Rate Ratio",
+          "description": "Ratio of clean Silver records to total raw ingested records",
+          "expression": "SUM(`clean_row_count`) * 1.0 / GREATEST(SUM(`raw_row_count`), 1)"
+        },
+        {
+          "displayName": "Quarantined Records",
+          "description": "Total records routed to ops.quarantine_records without silent loss",
+          "expression": "SUM(`quarantined_row_count`)"
+        },
+        {
+          "displayName": "Revenue at Risk (USD)",
+          "description": "Total USD exposure across quarantined records",
+          "expression": "SUM(`quarantined_amount_usd`)"
+        },
+        {
+          "displayName": "Duplicate Records",
+          "description": "Total duplicate records collapsed by Auto CDC deduplication",
+          "expression": "SUM(`duplicate_row_count`)"
+        },
+        {
+          "displayName": "Null Critical Records",
+          "description": "Records failing critical completeness checks",
+          "expression": "SUM(`null_critical_count`)"
+        },
+        {
+          "displayName": "Rescued Schema Drift",
+          "description": "Records captured with schema evolution _rescued_data",
+          "expression": "SUM(`rescued_schema_drift_count`)"
+        },
+        {
+          "displayName": "Max Anomaly Risk Score",
+          "description": "Peak 0-100 composite anomaly risk score",
+          "expression": "MAX(`anomaly_score`)"
+        }
+      ]
+    },
+    {
+      "name": "ds_forecasts",
+      "displayName": "Volume Surge Forecasts",
+      "queryLines": [
+        "SELECT CAST(batch_date AS DATE) AS batch_date, feed_name, is_future_forecast,\n",
+        "       actual_row_count, predicted_row_count, predicted_lower_bound,\n",
+        "       predicted_upper_bound, volume_residual_pct, surge_band_breach,\n",
+        "       predicted_risk_score, forecaster_model_version\n",
+        "FROM volume_forecasts\n",
+        "ORDER BY batch_date, feed_name"
+      ]
+    },
+    {
+      "name": "ds_model_val",
+      "displayName": "UC Model Validation Metrics",
+      "queryLines": [
+        "SELECT feed_name, detector_model_uri, detector_model_version,\n",
+        "       forecaster_model_uri, forecaster_model_version,\n",
+        "       precision_score, recall_score, f1_score, false_positive_rate,\n",
+        "       forecast_mae_rows, forecast_mape_pct,\n",
+        "       baseline_batches_evaluated, fault_probes_evaluated,\n",
+        "       mlflow_run_id, mlflow_trace_id, evaluated_at\n",
+        "FROM model_validation_metrics\n",
+        "ORDER BY feed_name"
+      ]
+    },
+    {
+      "name": "ds_quarantine",
+      "displayName": "Quarantined Evidence",
+      "queryLines": [
+        "SELECT CAST(batch_date AS DATE) AS batch_date, feed_name, partner_code,\n",
+        "       primary_rule_failed, record_key, amount_usd_at_risk,\n",
+        "       quarantine_status, _source_file, rescued_data, quarantined_at\n",
+        "FROM quarantine_records\n",
+        "ORDER BY quarantined_at DESC"
+      ]
+    },
+    {
+      "name": "ds_incidents",
+      "displayName": "AI Triage Incidents",
+      "queryLines": [
+        "SELECT incident_id, CAST(batch_date AS DATE) AS batch_date, feed_name,\n",
+        "       severity, anomaly_score, anomaly_pattern, owner_team,\n",
+        "       quarantined_row_count, quarantined_amount_usd, downstream_gold_tables,\n",
+        "       top_contributing_signals, root_cause_category,\n",
+        "       ai_evidence_summary, recommended_next_action, incident_status,\n",
+        "       ai_model_used, mlflow_run_id, mlflow_trace_id, created_at\n",
+        "FROM triage_incidents\n",
+        "ORDER BY batch_date DESC, anomaly_score DESC"
+      ]
+    },
+    {
+      "name": "ds_actions",
+      "displayName": "Triage Safe Actions Audit",
+      "queryLines": [
+        "SELECT action_id, incident_id, CAST(batch_date AS DATE) AS batch_date,\n",
+        "       feed_name, action_type, execution_mode, actor_email,\n",
+        "       justification, affected_records, action_status, created_at\n",
+        "FROM triage_actions_audit\n",
+        "ORDER BY created_at DESC"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "dq_pipeline_health",
+      "displayName": "Pipeline Health & DQ Overview",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "p1_header_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Pipeline Health, Data Quality & Anomaly Operations"
+              ]
+            }
+          },
+          "position": {"x": 0, "y": 0, "width": 12, "height": 1}
+        },
+        {
+          "widget": {
+            "name": "p1_header_subtitle",
+            "multilineTextboxSpec": {
+              "lines": [
+                "Live Bronze → Silver → Gold operational health, DQ gates, MLflow 3 surge forecasts, freshness SLA compliance, and revenue at risk from jayadheep_r.ops."
+              ]
+            }
+          },
+          "position": {"x": 0, "y": 1, "width": 12, "height": 1}
+        },
+        {
+          "widget": {
+            "name": "kpi_dq_pass_rate",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_dq_health",
+                  "fields": [
+                    {"name": "measure(DQ Pass Rate Ratio)", "expression": "MEASURE(`DQ Pass Rate Ratio`)"},
+                    {"name": "daily(batch_date)", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"}
+                  ],
+                  "disaggregated": false,
+                  "orders": [
+                    {"direction": "DESC", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"}
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(DQ Pass Rate Ratio)",
+                  "displayName": "DQ Pass Rate",
+                  "format": {"type": "number-percent", "decimalPlaces": {"type": "max", "places": 1}}
+                },
+                "period": {"fieldName": "daily(batch_date)"}
+              },
+              "frame": {"showTitle": true, "title": "Overall DQ Pass Rate (%)"}
+            }
+          },
+          "position": {"x": 0, "y": 2, "width": 3, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "kpi_quarantined_rows",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_dq_health",
+                  "fields": [
+                    {"name": "measure(Quarantined Records)", "expression": "MEASURE(`Quarantined Records`)"},
+                    {"name": "daily(batch_date)", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"}
+                  ],
+                  "disaggregated": false,
+                  "orders": [
+                    {"direction": "DESC", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"}
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Quarantined Records)",
+                  "displayName": "Quarantined Rows",
+                  "format": {"type": "number-plain", "abbreviation": "compact", "decimalPlaces": {"type": "max", "places": 1}}
+                },
+                "period": {"fieldName": "daily(batch_date)"}
+              },
+              "frame": {"showTitle": true, "title": "Quarantined Records"}
+            }
+          },
+          "position": {"x": 3, "y": 2, "width": 3, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "kpi_revenue_at_risk",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_dq_health",
+                  "fields": [
+                    {"name": "measure(Revenue at Risk (USD))", "expression": "MEASURE(`Revenue at Risk (USD)`)"},
+                    {"name": "daily(batch_date)", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"}
+                  ],
+                  "disaggregated": false,
+                  "orders": [
+                    {"direction": "DESC", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"}
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Revenue at Risk (USD))",
+                  "displayName": "Revenue at Risk",
+                  "format": {"type": "number-currency", "currencyCode": "USD", "abbreviation": "compact", "decimalPlaces": {"type": "max", "places": 2}}
+                },
+                "period": {"fieldName": "daily(batch_date)"}
+              },
+              "frame": {"showTitle": true, "title": "Revenue at Risk (USD)"}
+            }
+          },
+          "position": {"x": 6, "y": 2, "width": 3, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "kpi_max_anomaly_score",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_dq_health",
+                  "fields": [
+                    {"name": "measure(Max Anomaly Risk Score)", "expression": "MEASURE(`Max Anomaly Risk Score`)"},
+                    {"name": "daily(batch_date)", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"}
+                  ],
+                  "disaggregated": false,
+                  "orders": [
+                    {"direction": "DESC", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"}
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Max Anomaly Risk Score)",
+                  "displayName": "Max Anomaly Score",
+                  "format": {"type": "number-plain", "decimalPlaces": {"type": "exact", "places": 1}, "suffix": " /100"}
+                },
+                "period": {"fieldName": "daily(batch_date)"}
+              },
+              "frame": {"showTitle": true, "title": "Peak Anomaly Risk Score"}
+            }
+          },
+          "position": {"x": 9, "y": 2, "width": 3, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "anomaly_score_trend_line",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_dq_health",
+                  "fields": [
+                    {"name": "daily(batch_date)", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"},
+                    {"name": "feed_name", "expression": "`feed_name`"},
+                    {"name": "max(anomaly_score)", "expression": "MAX(`anomaly_score`)"}
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {"fieldName": "daily(batch_date)", "scale": {"type": "temporal"}, "displayName": "Batch Date"},
+                "y": {"fieldName": "max(anomaly_score)", "scale": {"type": "quantitative"}, "displayName": "Risk Score (0-100)"},
+                "color": {
+                  "fieldName": "feed_name",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {"value": "booking_events", "color": "#0072B2"},
+                      {"value": "partner_settlements", "color": "#6929C4"}
+                    ]
+                  },
+                  "displayName": "Feed"
+                }
+              },
+              "annotations": [
+                {
+                  "type": "horizontal-line",
+                  "encodings": {
+                    "y": {"dataValue": "60", "dataType": "INTEGER"},
+                    "label": {"value": "High Risk Threshold (60)"},
+                    "color": {"value": "#D55E00"}
+                  }
+                }
+              ],
+              "frame": {"showTitle": true, "title": "Daily Anomaly Risk Score by Feed (Alert >= 60)"}
+            }
+          },
+          "position": {"x": 0, "y": 5, "width": 6, "height": 6}
+        },
+        {
+          "widget": {
+            "name": "volume_forecast_bands_line",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_forecasts",
+                  "fields": [
+                    {"name": "daily(batch_date)", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"},
+                    {"name": "feed_name", "expression": "`feed_name`"},
+                    {"name": "sum(actual_row_count)", "expression": "SUM(`actual_row_count`)"},
+                    {"name": "sum(predicted_row_count)", "expression": "SUM(`predicted_row_count`)"},
+                    {"name": "sum(predicted_upper_bound)", "expression": "SUM(`predicted_upper_bound`)"}
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {"fieldName": "daily(batch_date)", "scale": {"type": "temporal"}, "displayName": "Batch Date"},
+                "y": {
+                  "scale": {"type": "quantitative"},
+                  "fields": [
+                    {"fieldName": "sum(actual_row_count)", "displayName": "Actual Volume"},
+                    {"fieldName": "sum(predicted_row_count)", "displayName": "Forecast (Huber)"},
+                    {"fieldName": "sum(predicted_upper_bound)", "displayName": "Upper Surge Bound"}
+                  ]
+                },
+                "color": {
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {"value": "Actual Volume", "color": "#0072B2"},
+                      {"value": "Forecast (Huber)", "color": "#009E73"},
+                      {"value": "Upper Surge Bound", "color": "#D55E00"}
+                    ]
+                  }
+                }
+              },
+              "facet": {
+                "type": "wrap",
+                "fieldName": "feed_name",
+                "scale": {"type": "categorical"},
+                "layout": {"column": {"type": "count", "value": 2}}
+              },
+              "frame": {"showTitle": true, "title": "Actual vs HuberRegressor Volume Forecast & Upper Surge Bound"}
+            }
+          },
+          "position": {"x": 6, "y": 5, "width": 6, "height": 6}
+        },
+        {
+          "widget": {
+            "name": "dq_defect_signals_bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_dq_health",
+                  "fields": [
+                    {"name": "daily(batch_date)", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"},
+                    {"name": "measure(Quarantined Records)", "expression": "MEASURE(`Quarantined Records`)"},
+                    {"name": "measure(Duplicate Records)", "expression": "MEASURE(`Duplicate Records`)"},
+                    {"name": "measure(Null Critical Records)", "expression": "MEASURE(`Null Critical Records`)"},
+                    {"name": "measure(Rescued Schema Drift)", "expression": "MEASURE(`Rescued Schema Drift`)"}
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {"fieldName": "daily(batch_date)", "scale": {"type": "temporal"}, "displayName": "Batch Date"},
+                "y": {
+                  "scale": {"type": "quantitative"},
+                  "fields": [
+                    {"fieldName": "measure(Quarantined Records)", "displayName": "Quarantined"},
+                    {"fieldName": "measure(Duplicate Records)", "displayName": "Duplicates"},
+                    {"fieldName": "measure(Null Critical Records)", "displayName": "Critical Nulls"},
+                    {"fieldName": "measure(Rescued Schema Drift)", "displayName": "Schema Drift"}
+                  ]
+                },
+                "color": {
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {"value": "Quarantined", "color": "#D55E00"},
+                      {"value": "Duplicates", "color": "#E69F00"},
+                      {"value": "Critical Nulls", "color": "#6929C4"},
+                      {"value": "Schema Drift", "color": "#CC79A7"}
+                    ]
+                  }
+                }
+              },
+              "frame": {"showTitle": true, "title": "Data Defect & Hygiene Signals by Date"}
+            }
+          },
+          "position": {"x": 0, "y": 11, "width": 6, "height": 5}
+        },
+        {
+          "widget": {
+            "name": "freshness_lag_bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_dq_health",
+                  "fields": [
+                    {"name": "daily(batch_date)", "expression": "DATE_TRUNC(\"DAY\", `batch_date`)"},
+                    {"name": "feed_name", "expression": "`feed_name`"},
+                    {"name": "max(max_freshness_lag_min)", "expression": "MAX(`max_freshness_lag_min`)"}
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "mark": {"layout": "group"},
+              "encodings": {
+                "x": {"fieldName": "daily(batch_date)", "scale": {"type": "temporal"}, "displayName": "Batch Date"},
+                "y": {"fieldName": "max(max_freshness_lag_min)", "scale": {"type": "quantitative"}, "displayName": "Max Arrival Lag (min)"},
+                "color": {
+                  "fieldName": "feed_name",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {"value": "booking_events", "color": "#56B4E9"},
+                      {"value": "partner_settlements", "color": "#009E73"}
+                    ]
+                  },
+                  "displayName": "Feed"
+                }
+              },
+              "annotations": [
+                {
+                  "type": "horizontal-line",
+                  "encodings": {
+                    "y": {"dataValue": "60", "dataType": "INTEGER"},
+                    "label": {"value": "SLA Cutoff (60m)"},
+                    "color": {"value": "#D55E00"}
+                  }
+                }
+              ],
+              "frame": {"showTitle": true, "title": "Freshness Arrival Lag vs 60-min SLA Cutoff"}
+            }
+          },
+          "position": {"x": 6, "y": 11, "width": 6, "height": 5}
+        },
+        {
+          "widget": {
+            "name": "batch_dq_trust_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_dq_health",
+                  "fields": [
+                    {"name": "batch_date", "expression": "`batch_date`"},
+                    {"name": "feed_name", "expression": "`feed_name`"},
+                    {"name": "trust_status", "expression": "`trust_status`"},
+                    {"name": "dq_status", "expression": "`dq_status`"},
+                    {"name": "dq_pass_rate_pct", "expression": "`dq_pass_rate_pct`"},
+                    {"name": "raw_row_count", "expression": "`raw_row_count`"},
+                    {"name": "clean_row_count", "expression": "`clean_row_count`"},
+                    {"name": "quarantined_row_count", "expression": "`quarantined_row_count`"},
+                    {"name": "quarantined_amount_usd", "expression": "`quarantined_amount_usd`"},
+                    {"name": "max_freshness_lag_min", "expression": "`max_freshness_lag_min`"},
+                    {"name": "anomaly_score", "expression": "`anomaly_score`"},
+                    {"name": "risk_level", "expression": "`risk_level`"},
+                    {"name": "anomaly_pattern", "expression": "`anomaly_pattern`"},
+                    {"name": "owner_team", "expression": "`owner_team`"}
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {"fieldName": "batch_date", "displayName": "Batch Date"},
+                  {"fieldName": "feed_name", "displayName": "Feed"},
+                  {
+                    "fieldName": "trust_status",
+                    "displayName": "Trust Gate",
+                    "style": {
+                      "type": "basic",
+                      "rules": [
+                        {"condition": {"operand": {"type": "data-value", "value": "HOLD"}, "operator": "="}, "backgroundColor": {"hex": "#FFE4E6"}},
+                        {"condition": {"operand": {"type": "data-value", "value": "TRUSTED"}, "operator": "="}, "backgroundColor": {"hex": "#DCFCE7"}}
+                      ]
+                    }
+                  },
+                  {"fieldName": "dq_status", "displayName": "DQ Status"},
+                  {"fieldName": "dq_pass_rate_pct", "displayName": "Pass Rate %"},
+                  {"fieldName": "raw_row_count", "displayName": "Raw Rows"},
+                  {"fieldName": "clean_row_count", "displayName": "Clean Rows"},
+                  {"fieldName": "quarantined_row_count", "displayName": "Quarantined"},
+                  {
+                    "fieldName": "quarantined_amount_usd",
+                    "displayName": "USD at Risk",
+                    "format": {"type": "number-currency", "currencyCode": "USD", "decimalPlaces": {"type": "exact", "places": 2}}
+                  },
+                  {"fieldName": "max_freshness_lag_min", "displayName": "Lag (min)"},
+                  {"fieldName": "anomaly_score", "displayName": "Risk Score"},
+                  {"fieldName": "risk_level", "displayName": "Risk Level"},
+                  {"fieldName": "anomaly_pattern", "displayName": "Detected Pattern"},
+                  {"fieldName": "owner_team", "displayName": "Owner Team"}
+                ]
+              },
+              "frame": {"showTitle": true, "title": "Batch Trust Gate, DQ Metrics & Anomaly Ledger"}
+            }
+          },
+          "position": {"x": 0, "y": 16, "width": 12, "height": 6}
+        }
+      ]
+    },
+    {
+      "name": "ml_quarantine_triage",
+      "displayName": "ML Validation, Quarantine & AI Triage",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "p2_header_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# MLflow 3 Anomaly Detection, Quarantine Evidence & AI Triage"
+              ]
+            }
+          },
+          "position": {"x": 0, "y": 0, "width": 12, "height": 1}
+        },
+        {
+          "widget": {
+            "name": "p2_header_subtitle",
+            "multilineTextboxSpec": {
+              "lines": [
+                "Governed UC @prod model validation, quarantined evidence breakdown (zero silent data loss), LLM incident summaries, and safe action audit."
+              ]
+            }
+          },
+          "position": {"x": 0, "y": 1, "width": 12, "height": 1}
+        },
+        {
+          "widget": {
+            "name": "model_validation_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_model_val",
+                  "fields": [
+                    {"name": "feed_name", "expression": "`feed_name`"},
+                    {"name": "precision_score", "expression": "`precision_score`"},
+                    {"name": "recall_score", "expression": "`recall_score`"},
+                    {"name": "f1_score", "expression": "`f1_score`"},
+                    {"name": "false_positive_rate", "expression": "`false_positive_rate`"},
+                    {"name": "forecast_mae_rows", "expression": "`forecast_mae_rows`"},
+                    {"name": "forecast_mape_pct", "expression": "`forecast_mape_pct`"},
+                    {"name": "detector_model_version", "expression": "`detector_model_version`"},
+                    {"name": "forecaster_model_version", "expression": "`forecaster_model_version`"},
+                    {"name": "mlflow_run_id", "expression": "`mlflow_run_id`"}
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {"fieldName": "feed_name", "displayName": "Feed"},
+                  {"fieldName": "precision_score", "displayName": "Precision"},
+                  {"fieldName": "recall_score", "displayName": "Recall"},
+                  {"fieldName": "f1_score", "displayName": "F1 Score"},
+                  {"fieldName": "false_positive_rate", "displayName": "FPR"},
+                  {"fieldName": "forecast_mae_rows", "displayName": "MAE (rows)"},
+                  {"fieldName": "forecast_mape_pct", "displayName": "MAPE %"},
+                  {"fieldName": "detector_model_version", "displayName": "Detector @prod"},
+                  {"fieldName": "forecaster_model_version", "displayName": "Forecaster @prod"},
+                  {"fieldName": "mlflow_run_id", "displayName": "MLflow Run ID"}
+                ]
+              },
+              "frame": {"showTitle": true, "title": "UC @prod Model Validation & MLflow Lineage"}
+            }
+          },
+          "position": {"x": 0, "y": 2, "width": 7, "height": 4}
+        },
+        {
+          "widget": {
+            "name": "quarantine_by_rule_bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_quarantine",
+                  "fields": [
+                    {"name": "primary_rule_failed", "expression": "`primary_rule_failed`"},
+                    {"name": "partner_code", "expression": "`partner_code`"},
+                    {"name": "count(record_key)", "expression": "COUNT(`record_key`)"}
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {"fieldName": "count(record_key)", "scale": {"type": "quantitative"}, "displayName": "Quarantined Records"},
+                "y": {"fieldName": "primary_rule_failed", "scale": {"type": "categorical", "sort": {"by": "x-reversed"}}, "displayName": "DQ Rule Failed"},
+                "color": {"fieldName": "partner_code", "scale": {"type": "categorical"}, "displayName": "Partner"},
+                "label": {"show": true}
+              },
+              "frame": {"showTitle": true, "title": "Quarantined Records by Failed Rule & Partner"}
+            }
+          },
+          "position": {"x": 7, "y": 2, "width": 5, "height": 4}
+        },
+        {
+          "widget": {
+            "name": "ai_triage_incidents_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_incidents",
+                  "fields": [
+                    {"name": "incident_id", "expression": "`incident_id`"},
+                    {"name": "batch_date", "expression": "`batch_date`"},
+                    {"name": "feed_name", "expression": "`feed_name`"},
+                    {"name": "severity", "expression": "`severity`"},
+                    {"name": "anomaly_score", "expression": "`anomaly_score`"},
+                    {"name": "anomaly_pattern", "expression": "`anomaly_pattern`"},
+                    {"name": "root_cause_category", "expression": "`root_cause_category`"},
+                    {"name": "quarantined_row_count", "expression": "`quarantined_row_count`"},
+                    {"name": "quarantined_amount_usd", "expression": "`quarantined_amount_usd`"},
+                    {"name": "ai_evidence_summary", "expression": "`ai_evidence_summary`"},
+                    {"name": "recommended_next_action", "expression": "`recommended_next_action`"},
+                    {"name": "incident_status", "expression": "`incident_status`"},
+                    {"name": "mlflow_trace_id", "expression": "`mlflow_trace_id`"}
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {"fieldName": "incident_id", "displayName": "Incident ID"},
+                  {"fieldName": "batch_date", "displayName": "Date"},
+                  {"fieldName": "feed_name", "displayName": "Feed"},
+                  {
+                    "fieldName": "severity",
+                    "displayName": "Severity",
+                    "style": {
+                      "type": "basic",
+                      "rules": [
+                        {"condition": {"operand": {"type": "data-value", "value": "CRITICAL"}, "operator": "="}, "backgroundColor": {"hex": "#FFE4E6"}},
+                        {"condition": {"operand": {"type": "data-value", "value": "HIGH"}, "operator": "="}, "backgroundColor": {"hex": "#FFEDD5"}}
+                      ]
+                    }
+                  },
+                  {"fieldName": "anomaly_score", "displayName": "Score"},
+                  {"fieldName": "anomaly_pattern", "displayName": "Pattern"},
+                  {"fieldName": "root_cause_category", "displayName": "AI Root Cause"},
+                  {"fieldName": "quarantined_row_count", "displayName": "Quarantined"},
+                  {
+                    "fieldName": "quarantined_amount_usd",
+                    "displayName": "USD at Risk",
+                    "format": {"type": "number-currency", "currencyCode": "USD", "decimalPlaces": {"type": "exact", "places": 2}}
+                  },
+                  {"fieldName": "ai_evidence_summary", "displayName": "AI Evidence Summary"},
+                  {"fieldName": "recommended_next_action", "displayName": "Recommended Next Action"},
+                  {"fieldName": "incident_status", "displayName": "Status"},
+                  {"fieldName": "mlflow_trace_id", "displayName": "MLflow 3 Trace ID"}
+                ]
+              },
+              "frame": {"showTitle": true, "title": "AI Incident Triage Queue (Claude Haiku 5.5 + MLflow 3 Trace)"}
+            }
+          },
+          "position": {"x": 0, "y": 6, "width": 12, "height": 6}
+        },
+        {
+          "widget": {
+            "name": "quarantine_evidence_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_quarantine",
+                  "fields": [
+                    {"name": "batch_date", "expression": "`batch_date`"},
+                    {"name": "feed_name", "expression": "`feed_name`"},
+                    {"name": "partner_code", "expression": "`partner_code`"},
+                    {"name": "record_key", "expression": "`record_key`"},
+                    {"name": "primary_rule_failed", "expression": "`primary_rule_failed`"},
+                    {"name": "amount_usd_at_risk", "expression": "`amount_usd_at_risk`"},
+                    {"name": "quarantine_status", "expression": "`quarantine_status`"},
+                    {"name": "rescued_data", "expression": "`rescued_data`"}
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {"fieldName": "batch_date", "displayName": "Date"},
+                  {"fieldName": "feed_name", "displayName": "Feed"},
+                  {"fieldName": "partner_code", "displayName": "Partner"},
+                  {"fieldName": "record_key", "displayName": "Record Key"},
+                  {"fieldName": "primary_rule_failed", "displayName": "Rule Failed"},
+                  {
+                    "fieldName": "amount_usd_at_risk",
+                    "displayName": "USD at Risk",
+                    "format": {"type": "number-currency", "currencyCode": "USD", "decimalPlaces": {"type": "exact", "places": 2}}
+                  },
+                  {"fieldName": "quarantine_status", "displayName": "Status"},
+                  {"fieldName": "rescued_data", "displayName": "Rescued Schema Drift"}
+                ]
+              },
+              "frame": {"showTitle": true, "title": "Quarantined Raw Evidence Sample"}
+            }
+          },
+          "position": {"x": 0, "y": 12, "width": 6, "height": 5}
+        },
+        {
+          "widget": {
+            "name": "triage_actions_audit_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_actions",
+                  "fields": [
+                    {"name": "action_id", "expression": "`action_id`"},
+                    {"name": "incident_id", "expression": "`incident_id`"},
+                    {"name": "batch_date", "expression": "`batch_date`"},
+                    {"name": "feed_name", "expression": "`feed_name`"},
+                    {"name": "action_type", "expression": "`action_type`"},
+                    {"name": "execution_mode", "expression": "`execution_mode`"},
+                    {"name": "actor_email", "expression": "`actor_email`"},
+                    {"name": "action_status", "expression": "`action_status`"},
+                    {"name": "created_at", "expression": "`created_at`"}
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {"fieldName": "action_id", "displayName": "Action ID"},
+                  {"fieldName": "incident_id", "displayName": "Incident ID"},
+                  {"fieldName": "batch_date", "displayName": "Date"},
+                  {"fieldName": "feed_name", "displayName": "Feed"},
+                  {"fieldName": "action_type", "displayName": "Action"},
+                  {"fieldName": "execution_mode", "displayName": "Mode"},
+                  {"fieldName": "actor_email", "displayName": "Approved By"},
+                  {"fieldName": "action_status", "displayName": "Status"},
+                  {"fieldName": "created_at", "displayName": "Timestamp"}
+                ]
+              },
+              "frame": {"showTitle": true, "title": "Human-in-the-Loop Safe Action Audit"}
+            }
+          },
+          "position": {"x": 6, "y": 12, "width": 6, "height": 5}
+        }
+      ]
+    },
+    {
+      "name": "filters",
+      "displayName": "Filters",
+      "pageType": "PAGE_TYPE_GLOBAL_FILTERS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "filter_batch_date",
+            "queries": [
+              {
+                "name": "q_batch_date",
+                "query": {
+                  "datasetName": "ds_dq_health",
+                  "fields": [{"name": "batch_date", "expression": "`batch_date`"}],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [{"fieldName": "batch_date", "queryName": "q_batch_date"}]
+              },
+              "frame": {"showTitle": true, "title": "Batch Date"}
+            }
+          },
+          "position": {"x": 0, "y": 0, "width": 4, "height": 2}
+        },
+        {
+          "widget": {
+            "name": "filter_feed_name",
+            "queries": [
+              {
+                "name": "q_feed_name",
+                "query": {
+                  "datasetName": "ds_dq_health",
+                  "fields": [{"name": "feed_name", "expression": "`feed_name`"}],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [{"fieldName": "feed_name", "displayName": "Feed Name", "queryName": "q_feed_name"}]
+              },
+              "frame": {"showTitle": true, "title": "Feed"}
+            }
+          },
+          "position": {"x": 4, "y": 0, "width": 4, "height": 2}
+        },
+        {
+          "widget": {
+            "name": "filter_risk_level",
+            "queries": [
+              {
+                "name": "q_risk_level",
+                "query": {
+                  "datasetName": "ds_dq_health",
+                  "fields": [{"name": "risk_level", "expression": "`risk_level`"}],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [{"fieldName": "risk_level", "displayName": "Risk Level", "queryName": "q_risk_level"}]
+              },
+              "frame": {"showTitle": true, "title": "Anomaly Risk Level"}
+            }
+          },
+          "position": {"x": 8, "y": 0, "width": 4, "height": 2}
+        }
+      ]
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {"light": "#F4F7FE", "dark": "#0F172A"},
+      "widgetBackgroundColor": {"light": "#FFFFFF", "dark": "#1E293B"},
+      "widgetBorderColor": {"light": "#E2E8F0", "dark": "#334155"},
+      "fontColor": {"light": "#0F172A", "dark": "#F8FAFC"},
+      "selectionColor": {"light": "#0072B2", "dark": "#60A5FA"},
+      "fontFamily": "Inter",
+      "widgetCornerRadius": 12,
+      "visualizationColors": [
+        "#0072B2",
+        "#009E73",
+        "#E69F00",
+        "#D55E00",
+        "#6929C4",
+        "#CC79A7",
+        "#56B4E9",
+        "#94A3B8"
+      ],
+      "widgetHeaderAlignment": "LEFT"
+    },
+    "genieSpace": {
+      "isEnabled": true,
+      "overrideId": "01f1fb7323e4156a8ba91258000ff0ce",
+      "enablementMode": "ENABLED"
+    }
+  }
+}

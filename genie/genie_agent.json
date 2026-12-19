@@ -1,0 +1,1097 @@
+{
+  "version": 2,
+  "config": {
+    "sample_questions": [
+      {
+        "id": "219680e3f5565ad48110d532feaf6557",
+        "question": [
+          "Can we trust the latest Travel bookings and settlement data?"
+        ]
+      },
+      {
+        "id": "5040c0aebb3250a6994eeff79d6b98d8",
+        "question": [
+          "What is total booking revenue and cancellation rate by partner?"
+        ]
+      },
+      {
+        "id": "9c927f9a38cc59cdb4ede5fadc09d343",
+        "question": [
+          "Show ML anomaly risk scores, surge predictions, and model validation accuracy."
+        ]
+      },
+      {
+        "id": "c1a67bb7e845510a80510ddd49f5655b",
+        "question": [
+          "List open triage incidents with AI root-cause summaries and recommended actions."
+        ]
+      },
+      {
+        "id": "c29add8fad00592c8519a589bcf66b1d",
+        "question": [
+          "Break down quarantined records by partner and failed DQ rule."
+        ]
+      },
+      {
+        "id": "dbb04d8aa1945f17822f463c60088a24",
+        "question": [
+          "Trace booking BKG-20261204-000001 from Bronze source file to Gold reconciliation."
+        ]
+      }
+    ]
+  },
+  "data_sources": {
+    "tables": [
+      {
+        "identifier": "jayadheep_r.gold.booking_traceability",
+        "description": [
+          "One-row-per-booking lineage linking Bronze source file & SHA-256 record hash through Silver to Gold financial reconciliation."
+        ],
+        "column_configs": [
+          {
+            "column_name": "_gold_updated_at",
+            "exclude": true
+          },
+          {
+            "column_name": "_is_late_arrival",
+            "description": [
+              "True if event arrived in a later batch than event_ts."
+            ]
+          },
+          {
+            "column_name": "batch_date",
+            "description": [
+              "Batch date (YYYY-MM-DD)."
+            ],
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "booking_gross_usd",
+            "description": [
+              "Booking fare + tax in USD."
+            ]
+          },
+          {
+            "column_name": "booking_id",
+            "description": [
+              "Unique booking identifier (natural key, e.g. BKG-20261204-000001)."
+            ]
+          },
+          {
+            "column_name": "booking_record_hash",
+            "description": [
+              "SHA-256 hash of raw Bronze booking payload for auditability."
+            ]
+          },
+          {
+            "column_name": "booking_source_file",
+            "description": [
+              "Raw landing volume file path for the booking event."
+            ]
+          },
+          {
+            "column_name": "booking_status",
+            "description": [
+              "Booking lifecycle status (CONFIRMED, MODIFIED, CANCELLED)."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "category",
+            "description": [
+              "Partner category (AIRLINE, HOTEL, CAR, CRUISE)."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "channel",
+            "description": [
+              "Booking channel (MOBILE, WEB, AGENCY, CORPORATE)."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "fare_variance_usd",
+            "description": [
+              "Difference between booking_gross_usd and settled gross_amount_usd."
+            ]
+          },
+          {
+            "column_name": "gross_amount_usd",
+            "description": [
+              "Settled gross amount reported by partner in USD."
+            ]
+          },
+          {
+            "column_name": "partner_code",
+            "description": [
+              "Partner code."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "partner_name",
+            "description": [
+              "Travel partner display name."
+            ],
+            "synonyms": [
+              "airline",
+              "hotel",
+              "vendor",
+              "partner"
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "product_type",
+            "description": [
+              "Travel product (FLIGHT, HOTEL, PACKAGE, CAR)."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "reconciliation_status",
+            "description": [
+              "Settlement reconciliation outcome (MATCHED, UNSETTLED_TIMING_LAG, VARIANCE_ALERT, CANCELLED_NO_SETTLEMENT)."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          }
+        ]
+      },
+      {
+        "identifier": "jayadheep_r.gold.daily_travel_bookings",
+        "description": [
+          "Daily Travel bookings, gross fare, tax, booking value, and cancellation rate aggregated by partner, channel, and product type."
+        ],
+        "column_configs": [
+          {
+            "column_name": "_gold_updated_at",
+            "exclude": true
+          },
+          {
+            "column_name": "avg_fare_usd",
+            "description": [
+              "Average fare in USD."
+            ]
+          },
+          {
+            "column_name": "batch_date",
+            "description": [
+              "Batch date (YYYY-MM-DD)."
+            ],
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "cancellation_rate_pct",
+            "description": [
+              "Percentage of cancelled bookings."
+            ]
+          },
+          {
+            "column_name": "cancelled_bookings",
+            "description": [
+              "Count of CANCELLED bookings."
+            ]
+          },
+          {
+            "column_name": "category",
+            "description": [
+              "Partner category (AIRLINE, HOTEL, CAR, CRUISE)."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "channel",
+            "description": [
+              "Sales channel (MOBILE, WEB, AGENCY, CORPORATE)."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "confirmed_bookings",
+            "description": [
+              "Count of CONFIRMED bookings."
+            ]
+          },
+          {
+            "column_name": "gross_fare_usd",
+            "description": [
+              "Sum of fare_usd before tax."
+            ]
+          },
+          {
+            "column_name": "late_arrival_bookings",
+            "description": [
+              "Bookings arriving >= 1 day late."
+            ]
+          },
+          {
+            "column_name": "partner_code",
+            "description": [
+              "Partner code."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "partner_name",
+            "description": [
+              "Partner name."
+            ],
+            "synonyms": [
+              "airline",
+              "hotel",
+              "carrier",
+              "vendor"
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "partner_tier",
+            "description": [
+              "Partner tier (TIER_1, TIER_2)."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "product_type",
+            "description": [
+              "Product type (FLIGHT, HOTEL, PACKAGE, CAR)."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "total_booking_value_usd",
+            "description": [
+              "Total booking revenue (fare + tax) in USD."
+            ],
+            "synonyms": [
+              "revenue",
+              "booking revenue",
+              "total sales"
+            ]
+          },
+          {
+            "column_name": "total_bookings",
+            "description": [
+              "Total deduplicated bookings."
+            ],
+            "synonyms": [
+              "bookings",
+              "booking volume"
+            ]
+          }
+        ]
+      },
+      {
+        "identifier": "jayadheep_r.gold.data_trust_status",
+        "description": [
+          "Business-facing dataset trust badge (TRUSTED, DEGRADED, HOLD) per batch_date and feed_name with trust_reason and quarantined impact."
+        ],
+        "column_configs": [
+          {
+            "column_name": "_computed_at",
+            "exclude": true
+          },
+          {
+            "column_name": "batch_date",
+            "description": [
+              "Batch date (YYYY-MM-DD)."
+            ],
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "dq_pass_rate_pct",
+            "description": [
+              "Percent of raw records passing all DQ rules."
+            ]
+          },
+          {
+            "column_name": "dq_status",
+            "description": [
+              "DQ status (PASS, WARN, FAIL)."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "feed_name",
+            "description": [
+              "Source feed (booking_events or partner_settlements)."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "max_freshness_lag_min",
+            "description": [
+              "Maximum batch lag in minutes."
+            ]
+          },
+          {
+            "column_name": "owner_team",
+            "description": [
+              "Responsible engineering/ops team for triage."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "quarantined_amount_usd",
+            "description": [
+              "Dollar exposure of quarantined rows in USD."
+            ],
+            "synonyms": [
+              "revenue at risk",
+              "exposure"
+            ]
+          },
+          {
+            "column_name": "quarantined_row_count",
+            "description": [
+              "Rows rejected into quarantine."
+            ]
+          },
+          {
+            "column_name": "trust_reason",
+            "description": [
+              "Plain-English explanation for trust_status."
+            ]
+          },
+          {
+            "column_name": "trust_status",
+            "description": [
+              "Dataset reliability badge: TRUSTED, DEGRADED, or HOLD."
+            ],
+            "synonyms": [
+              "data health",
+              "trust badge",
+              "reliability"
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          }
+        ]
+      },
+      {
+        "identifier": "jayadheep_r.gold.partner_reconciliation",
+        "description": [
+          "Daily partner financial reconciliation comparing expected non-cancelled bookings against partner settlements and quarantined revenue at risk."
+        ],
+        "column_configs": [
+          {
+            "column_name": "_gold_updated_at",
+            "exclude": true
+          },
+          {
+            "column_name": "batch_date",
+            "description": [
+              "Batch date (YYYY-MM-DD)."
+            ],
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "category",
+            "description": [
+              "Partner category."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "expected_gross_usd",
+            "description": [
+              "Expected gross USD from bookings."
+            ]
+          },
+          {
+            "column_name": "expected_settle_bookings",
+            "description": [
+              "Non-cancelled Silver bookings expected to settle."
+            ]
+          },
+          {
+            "column_name": "gross_variance_usd",
+            "description": [
+              "Expected gross minus settled gross USD."
+            ]
+          },
+          {
+            "column_name": "partner_code",
+            "description": [
+              "Partner code."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "partner_name",
+            "description": [
+              "Partner name."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "quarantined_records",
+            "description": [
+              "Count of quarantined rows for this partner and date."
+            ]
+          },
+          {
+            "column_name": "revenue_at_risk_usd",
+            "description": [
+              "USD value of quarantined rows for this partner."
+            ],
+            "synonyms": [
+              "quarantined exposure",
+              "at risk revenue"
+            ]
+          },
+          {
+            "column_name": "settled_bookings",
+            "description": [
+              "Bookings matched with a valid Silver settlement."
+            ]
+          },
+          {
+            "column_name": "settled_gross_usd",
+            "description": [
+              "Settled gross USD from partner files."
+            ]
+          },
+          {
+            "column_name": "settled_net_payable_usd",
+            "description": [
+              "Net payable USD after partner commission."
+            ]
+          },
+          {
+            "column_name": "settlement_match_rate_pct",
+            "description": [
+              "Percent of expected bookings settled."
+            ]
+          },
+          {
+            "column_name": "unmatched_bookings",
+            "description": [
+              "Unsettled bookings due to timing lag or failure."
+            ]
+          }
+        ]
+      },
+      {
+        "identifier": "jayadheep_r.ops.anomaly_scores",
+        "description": [
+          "Explainable DS anomaly risk scores (0-100) from Rolling Robust Z-Score (MAD) + Isolation Forest + HuberRegressor seasonal volume residuals."
+        ],
+        "column_configs": [
+          {
+            "column_name": "anomaly_pattern",
+            "description": [
+              "Classified anomaly pattern."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "anomaly_score",
+            "description": [
+              "Composite operational risk score (0 to 100)."
+            ],
+            "synonyms": [
+              "risk score"
+            ]
+          },
+          {
+            "column_name": "batch_date",
+            "description": [
+              "Batch date (YYYY-MM-DD)."
+            ],
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "feed_name",
+            "description": [
+              "Source feed name."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "is_anomaly",
+            "description": [
+              "True when batch is flagged anomalous."
+            ]
+          },
+          {
+            "column_name": "owner_team",
+            "description": [
+              "Responsible team for routing."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "risk_level",
+            "description": [
+              "Risk tier: LOW, MEDIUM, HIGH, or CRITICAL."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "scored_at",
+            "exclude": true
+          },
+          {
+            "column_name": "top_contributing_signals",
+            "description": [
+              "Human-readable breakdown of top features driving the score."
+            ]
+          }
+        ]
+      },
+      {
+        "identifier": "jayadheep_r.ops.batch_dq_metrics",
+        "description": [
+          "Batch-level data engineering quality metrics: raw vs clean counts, duplicates, null rate, schema drift, late arrivals, and freshness lag vs SLA."
+        ],
+        "column_configs": [
+          {
+            "column_name": "_computed_at",
+            "exclude": true
+          },
+          {
+            "column_name": "avg_amount_usd",
+            "description": [
+              "Average fare/gross amount in USD for the batch."
+            ]
+          },
+          {
+            "column_name": "batch_date",
+            "description": [
+              "Batch date (YYYY-MM-DD)."
+            ],
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "clean_row_count",
+            "description": [
+              "Deduplicated valid rows promoted to Silver."
+            ]
+          },
+          {
+            "column_name": "dq_status",
+            "description": [
+              "Batch DQ verdict: PASS, WARN, or FAIL."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "duplicate_rate_pct",
+            "description": [
+              "Percentage of duplicate rows in raw batch."
+            ]
+          },
+          {
+            "column_name": "duplicate_row_count",
+            "description": [
+              "Duplicate rows collapsed by Silver Auto CDC."
+            ]
+          },
+          {
+            "column_name": "feed_name",
+            "description": [
+              "Feed name (booking_events or partner_settlements)."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "freshness_breach_flag",
+            "description": [
+              "True when max_freshness_lag_min exceeds SLA."
+            ]
+          },
+          {
+            "column_name": "freshness_sla_minutes",
+            "description": [
+              "Configured freshness SLA limit in minutes (60)."
+            ]
+          },
+          {
+            "column_name": "late_arrival_count",
+            "description": [
+              "Events arriving >= 1 day after event_ts."
+            ]
+          },
+          {
+            "column_name": "max_freshness_lag_min",
+            "description": [
+              "Max delay in minutes past batch anchor."
+            ]
+          },
+          {
+            "column_name": "null_rate_pct",
+            "description": [
+              "Percentage of rows with critical null fields."
+            ]
+          },
+          {
+            "column_name": "owner_team",
+            "description": [
+              "Routing owner team from ops.pipeline_config."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "quarantined_row_count",
+            "description": [
+              "Rows isolated in ops.quarantine_records."
+            ]
+          },
+          {
+            "column_name": "raw_row_count",
+            "description": [
+              "Total rows ingested in Bronze for the batch."
+            ]
+          },
+          {
+            "column_name": "rescued_schema_drift_count",
+            "description": [
+              "Rows with _rescued_data or drifted schema version."
+            ]
+          }
+        ]
+      },
+      {
+        "identifier": "jayadheep_r.ops.model_validation_metrics",
+        "description": [
+          "Precision, Recall, F1, False Positive Rate, and HuberRegressor Volume Forecast MAE/MAPE per feed."
+        ],
+        "column_configs": [
+          {
+            "column_name": "evaluated_at",
+            "exclude": true
+          },
+          {
+            "column_name": "f1_score",
+            "description": [
+              "Anomaly detection F1 score (0-1)."
+            ]
+          },
+          {
+            "column_name": "feed_name",
+            "description": [
+              "Source feed name."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "forecast_mape_pct",
+            "description": [
+              "Mean Absolute Percentage Error (%) of volume forecasting model."
+            ]
+          },
+          {
+            "column_name": "precision_score",
+            "description": [
+              "Anomaly detection precision (0-1)."
+            ]
+          },
+          {
+            "column_name": "recall_score",
+            "description": [
+              "Anomaly detection recall (0-1)."
+            ]
+          }
+        ]
+      },
+      {
+        "identifier": "jayadheep_r.ops.pipeline_config",
+        "description": [
+          "Metadata-driven SLA contracts, DQ thresholds, routing owner teams, and downstream Gold dependencies per Travel feed."
+        ],
+        "column_configs": [
+          {
+            "column_name": "_loaded_at",
+            "exclude": true
+          },
+          {
+            "column_name": "downstream_gold_tables",
+            "description": [
+              "Downstream Gold tables impacted by defects in this feed."
+            ]
+          },
+          {
+            "column_name": "feed_name",
+            "description": [
+              "Source feed name."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "file_format",
+            "description": [
+              "Expected file format (jsonl or csv)."
+            ]
+          },
+          {
+            "column_name": "freshness_sla_minutes",
+            "description": [
+              "Max allowed batch lag in minutes."
+            ]
+          },
+          {
+            "column_name": "max_duplicate_rate_pct",
+            "description": [
+              "Max allowed duplicate percentage."
+            ]
+          },
+          {
+            "column_name": "max_null_rate_pct",
+            "description": [
+              "Max allowed critical null percentage."
+            ]
+          },
+          {
+            "column_name": "owner_team",
+            "description": [
+              "Responsible team for incident routing."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          }
+        ]
+      },
+      {
+        "identifier": "jayadheep_r.ops.quarantine_records",
+        "description": [
+          "Zero-loss quarantine holding every record rejected by Silver DQ checks with reason codes, rescued schema drift payload, and USD exposure."
+        ],
+        "column_configs": [
+          {
+            "column_name": "amount_usd_at_risk",
+            "description": [
+              "Dollar value of the quarantined record."
+            ]
+          },
+          {
+            "column_name": "batch_date",
+            "description": [
+              "Batch date (YYYY-MM-DD)."
+            ],
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "feed_name",
+            "description": [
+              "Source feed name."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "partner_code",
+            "description": [
+              "Partner code."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "primary_rule_failed",
+            "description": [
+              "Primary DQ rule violated."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "quarantine_status",
+            "description": [
+              "Review status (OPEN, APPROVED_REPLAY, DISMISSED)."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "record_key",
+            "description": [
+              "Business key (booking_id or settlement_id)."
+            ]
+          }
+        ]
+      },
+      {
+        "identifier": "jayadheep_r.ops.triage_incidents",
+        "description": [
+          "AI-summarized anomaly triage incidents grounded in batch metrics, feature attributions, and quarantined payloads."
+        ],
+        "column_configs": [
+          {
+            "column_name": "ai_evidence_summary",
+            "description": [
+              "Concise AI summary grounded in actual run evidence."
+            ]
+          },
+          {
+            "column_name": "batch_date",
+            "description": [
+              "Batch date."
+            ],
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "feed_name",
+            "description": [
+              "Source feed name."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "incident_id",
+            "description": [
+              "Unique incident identifier."
+            ]
+          },
+          {
+            "column_name": "incident_status",
+            "description": [
+              "Workflow status (OPEN, APPROVED_SAFE_ACTION, RESOLVED)."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "owner_team",
+            "description": [
+              "Responsible team."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "recommended_next_action",
+            "description": [
+              "Recommended safe remediation next step."
+            ]
+          },
+          {
+            "column_name": "root_cause_category",
+            "description": [
+              "AI root cause classification (SOURCE_DATA_DEFECT, SCHEMA_DRIFT, FRESHNESS_DELAY, TRANSIENT_TECH)."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "severity",
+            "description": [
+              "Incident severity (MEDIUM, HIGH, CRITICAL)."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          }
+        ]
+      },
+      {
+        "identifier": "jayadheep_r.ops.volume_forecasts",
+        "description": [
+          "HuberRegressor expected daily volume, 95% upper/lower surge bounds, residual %, and next-day predictive risk forecast."
+        ],
+        "column_configs": [
+          {
+            "column_name": "actual_row_count",
+            "description": [
+              "Observed raw row count (NULL for future forecast)."
+            ]
+          },
+          {
+            "column_name": "batch_date",
+            "description": [
+              "Batch or forecast date."
+            ],
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "feed_name",
+            "description": [
+              "Source feed name."
+            ],
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "is_future_forecast",
+            "description": [
+              "True for next-day predictive forecast row."
+            ]
+          },
+          {
+            "column_name": "predicted_row_count",
+            "description": [
+              "ML-predicted expected row count."
+            ]
+          },
+          {
+            "column_name": "predicted_upper_bound",
+            "description": [
+              "Upper normal volume ceiling."
+            ]
+          },
+          {
+            "column_name": "scored_at",
+            "exclude": true
+          },
+          {
+            "column_name": "surge_band_breach",
+            "description": [
+              "True when observed volume exceeds predicted bounds."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "instructions": {
+    "text_instructions": [
+      {
+        "id": "9ae18cfcdca453fca01cda5fd59c41fe",
+        "content": [
+          "Use Gold and Ops tables for all metrics, counts, DQ rates, trust status, ML anomaly scores, HuberRegressor forecasts, AI triage incidents, SLA owners, and record lineage.",
+          "Trust badge rules: TRUSTED = all DQ & SLA checks passed; DEGRADED = non-critical quarantine warnings; HOLD = critical DQ fail, freshness SLA breach, schema drift, or pass rate < 95%.",
+          "Safe remediation policy: quarantined records are never auto-deleted; operators inspect evidence and approve replay/hold actions in the DE-057 Triage App.",
+          "Default ordering for batch history is ORDER BY batch_date DESC."
+        ]
+      }
+    ],
+    "example_question_sqls": [
+      {
+        "id": "0ef02724761f5b2399277d4b4147a5fc",
+        "question": [
+          "Break down quarantined records by partner and failed DQ rule."
+        ],
+        "sql": [
+          "SELECT feed_name, partner_code, primary_rule_failed, COUNT(*) AS quarantined_count, ROUND(SUM(amount_usd_at_risk), 2) AS total_risk_usd FROM jayadheep_r.ops.quarantine_records GROUP BY feed_name, partner_code, primary_rule_failed ORDER BY quarantined_count DESC"
+        ]
+      },
+      {
+        "id": "4af16735b7725913af4778fb1efb7e92",
+        "question": [
+          "Can we trust the latest Travel bookings and settlement data?"
+        ],
+        "sql": [
+          "SELECT batch_date, feed_name, trust_status, dq_status, dq_pass_rate_pct, quarantined_row_count, quarantined_amount_usd, max_freshness_lag_min, trust_reason FROM jayadheep_r.gold.data_trust_status ORDER BY batch_date DESC, feed_name LIMIT 10"
+        ]
+      },
+      {
+        "id": "5e5254543fe35ed6983309f09e63c6b9",
+        "question": [
+          "Trace booking BKG-20261204-000001 from Bronze source file to Gold reconciliation."
+        ],
+        "sql": [
+          "SELECT booking_id, batch_date, partner_code, booking_status, booking_gross_usd, settlement_id, gross_amount_usd, fare_variance_usd, reconciliation_status, booking_source_file, booking_record_hash, settlement_source_file FROM jayadheep_r.gold.booking_traceability WHERE booking_id = 'BKG-20261204-000001'"
+        ]
+      },
+      {
+        "id": "71226a7d4dcc5d67811a26732c8a464b",
+        "question": [
+          "What is total booking revenue and cancellation rate by partner?"
+        ],
+        "sql": [
+          "SELECT partner_name, category, SUM(total_bookings) AS bookings, ROUND(SUM(total_booking_value_usd), 2) AS total_value_usd, ROUND(AVG(cancellation_rate_pct), 2) AS avg_cancel_pct FROM jayadheep_r.gold.daily_travel_bookings GROUP BY partner_name, category ORDER BY total_value_usd DESC"
+        ]
+      },
+      {
+        "id": "7b5ea1a7d8815681a8bd85a22beb39da",
+        "question": [
+          "Show partner settlement match rates, gross variance, and revenue at risk."
+        ],
+        "sql": [
+          "SELECT partner_code, partner_name, SUM(expected_settle_bookings) AS expected_bookings, SUM(settled_bookings) AS settled_bookings, ROUND(AVG(settlement_match_rate_pct), 2) AS match_rate_pct, ROUND(SUM(gross_variance_usd), 2) AS gross_variance_usd, SUM(quarantined_records) AS quarantined_rows, ROUND(SUM(revenue_at_risk_usd), 2) AS revenue_at_risk_usd FROM jayadheep_r.gold.partner_reconciliation GROUP BY partner_code, partner_name ORDER BY revenue_at_risk_usd DESC, gross_variance_usd DESC"
+        ]
+      },
+      {
+        "id": "8ce29d4718c15358b3b6b11937ed304c",
+        "question": [
+          "List open triage incidents with AI root-cause summaries and recommended actions."
+        ],
+        "sql": [
+          "SELECT incident_id, batch_date, feed_name, severity, anomaly_score, root_cause_category, owner_team, quarantined_row_count, quarantined_amount_usd, ai_evidence_summary, recommended_next_action, incident_status FROM jayadheep_r.ops.triage_incidents ORDER BY anomaly_score DESC, batch_date DESC"
+        ]
+      },
+      {
+        "id": "aed386474d7b52749c4138fe27ee0b93",
+        "question": [
+          "Show ML anomaly risk scores, surge predictions, and model validation accuracy."
+        ],
+        "sql": [
+          "SELECT a.batch_date, a.feed_name, a.anomaly_score, a.risk_level, a.anomaly_pattern, a.predicted_row_count, a.volume_residual_pct, a.top_contributing_signals FROM jayadheep_r.ops.anomaly_scores a ORDER BY a.batch_date DESC, a.anomaly_score DESC LIMIT 10"
+        ]
+      }
+    ],
+    "sql_snippets": {
+      "measures": [
+        {
+          "id": "982435fe59ad542886d65cb1a77f4dbf",
+          "alias": "total_revenue_at_risk_usd",
+          "display_name": "Total Revenue at Risk (USD)",
+          "sql": [
+            "SUM(partner_reconciliation.revenue_at_risk_usd)"
+          ],
+          "synonyms": [
+            "quarantined exposure",
+            "at risk dollars"
+          ]
+        },
+        {
+          "id": "f0ebda85ba9c5452a752f1803651434b",
+          "alias": "total_booking_revenue_usd",
+          "display_name": "Total Booking Revenue (USD)",
+          "sql": [
+            "SUM(daily_travel_bookings.total_booking_value_usd)"
+          ],
+          "synonyms": [
+            "revenue",
+            "gross bookings value"
+          ]
+        }
+      ],
+      "filters": [
+        {
+          "id": "4b51e3d95d3a59368d043c079e4868d3",
+          "display_name": "Non-trusted batches",
+          "sql": [
+            "data_trust_status.trust_status IN ('DEGRADED', 'HOLD')"
+          ]
+        },
+        {
+          "id": "927d29f1abd35106a85c56686f43077a",
+          "display_name": "Freshness SLA breached",
+          "sql": [
+            "batch_dq_metrics.freshness_breach_flag = true"
+          ]
+        }
+      ]
+    }
+  }
+}

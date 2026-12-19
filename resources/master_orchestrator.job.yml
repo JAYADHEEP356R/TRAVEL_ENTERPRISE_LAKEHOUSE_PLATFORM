@@ -1,0 +1,76 @@
+resources:
+  jobs:
+    de057_master_orchestrator:
+      name: "[${bundle.target}] DE-057 Master Lakehouse & MLflow 3 Orchestrator"
+      description: >-
+        Event-driven master orchestration for DE-057 Travel Data Anomaly Triage:
+        triggers on new raw files landing in booking_events volume and sequentially executes
+        Bronze SDP -> Silver SDP -> Gold SDP -> MLflow 3 Train/Score/AI Triage -> Both BI Dashboards.
+      max_concurrent_runs: 1
+      performance_target: PERFORMANCE_OPTIMIZED
+      tags:
+        aidevkit_project: ai-dev-kit
+        hackathon_problem: DE-057
+        orchestration_tier: master
+      trigger:
+        pause_status: UNPAUSED
+        file_arrival:
+          url: /Volumes/${var.catalog}/bronze/raw_landing/booking_events/
+          min_time_between_triggers_seconds: 120
+          wait_after_last_change_seconds: 65
+      email_notifications:
+        on_failure:
+          - ${var.alert_email}
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: experiment_path
+          default: /Users/jayadheep.r@diggibyte.com/de057_ml/travel_anomaly_mlflow
+        - name: warehouse_id
+          default: ${var.warehouse_id}
+        - name: model
+          default: system.ai.claude-haiku-5-5
+      tasks:
+        - task_key: run_bronze_sdp
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.de057_bronze_sdp.id}
+            full_refresh: false
+
+        - task_key: run_silver_sdp
+          depends_on:
+            - task_key: run_bronze_sdp
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.de057_silver_sdp.id}
+            full_refresh: false
+
+        - task_key: run_gold_sdp
+          depends_on:
+            - task_key: run_silver_sdp
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.de057_gold_sdp.id}
+            full_refresh: false
+
+        - task_key: run_mlflow_anomaly_triage_job
+          depends_on:
+            - task_key: run_gold_sdp
+          run_job_task:
+            job_id: ${resources.jobs.de057_anomaly_triage_job.id}
+            job_parameters:
+              catalog: "{{job.parameters.catalog}}"
+              experiment_path: "{{job.parameters.experiment_path}}"
+              warehouse_id: "{{job.parameters.warehouse_id}}"
+              model: "{{job.parameters.model}}"
+
+        - task_key: refresh_revenue_executive_dashboard
+          depends_on:
+            - task_key: run_mlflow_anomaly_triage_job
+          dashboard_task:
+            dashboard_id: "01f1fb74fa08119f95aab79852e522d1"
+            warehouse_id: ${var.warehouse_id}
+
+        - task_key: refresh_dq_triage_dashboard
+          depends_on:
+            - task_key: run_mlflow_anomaly_triage_job
+          dashboard_task:
+            dashboard_id: "01f1fb7e32e6119680e5bb5a0e3c8375"
+            warehouse_id: ${var.warehouse_id}
